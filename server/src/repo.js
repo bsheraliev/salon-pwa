@@ -25,7 +25,7 @@ export class ConflictError extends Error {
 const toSalon = (r) => r && ({
   id: r.id, name: r.name, tz: r.tz, phone: r.phone, address: r.address, lang: r.lang,
   slotStepMin: Number(r.slot_step_min), slug: r.slug || '', reminders: r.reminders === undefined || !!Number(r.reminders),
-  plan: r.plan || 'free', createdAt: r.created_at,
+  plan: r.plan || 'free', bonusEvery: Number(r.bonus_every || 0), createdAt: r.created_at,
 });
 
 /** Тариф меняет только владелец сервиса (routes/admin.js). */
@@ -79,8 +79,8 @@ export async function updateSalon(id, patch) {
   if (!cur) return null;
   const n = merge(cur, patch);
   await db.run(`UPDATE salons SET name = ?, tz = ?, phone = ?, address = ?, lang = ?, slot_step_min = ?,
-                slug = ?, reminders = ? WHERE id = ?`,
-    [n.name, n.tz, n.phone, n.address, n.lang, n.slotStepMin, n.slug, n.reminders ? 1 : 0, id]);
+                slug = ?, reminders = ?, bonus_every = ? WHERE id = ?`,
+    [n.name, n.tz, n.phone, n.address, n.lang, n.slotStepMin, n.slug, n.reminders ? 1 : 0, n.bonusEvery || 0, id]);
   return n;
 }
 
@@ -279,12 +279,13 @@ const searchKey = (name, phone) => `${name} ${phone}`.toLowerCase();
 export async function searchClients(salonId, q = '', limit = 50) {
   const like = `%${String(q).trim().toLowerCase()}%`;
   const rows = await db.all(`
-    SELECT c.*, COUNT(a.id) AS visits, MAX(a.starts_at) AS last_visit
+    SELECT c.*, COUNT(a.id) AS visits, MAX(a.starts_at) AS last_visit,
+           SUM(CASE WHEN a.status = 'done' THEN 1 ELSE 0 END) AS done_n
     FROM clients c
     LEFT JOIN appointments a ON a.client_id = c.id AND a.status <> 'cancelled'
     WHERE c.salon_id = ? AND c.search LIKE ?
     GROUP BY c.id ORDER BY c.name LIMIT ?`, [salonId, like, limit]);
-  return rows.map((r) => ({ ...toClient(r), visits: Number(r.visits), lastVisit: r.last_visit || null }));
+  return rows.map((r) => ({ ...toClient(r), visits: Number(r.visits), doneVisits: Number(r.done_n || 0), lastVisit: r.last_visit || null }));
 }
 
 export async function createClient(salonId, { name, phone = '', note = '', tgUserId = '', tgChatId = '' }, t = db) {
@@ -484,7 +485,7 @@ const toAppt = (r) => r && ({
   startsAt: r.starts_at, endsAt: r.ends_at, status: r.status, price: Number(r.price), note: r.note,
   source: r.source, createdBy: r.created_by, createdAt: r.created_at, updatedAt: r.updated_at,
   staffName: r.staff_name, serviceName: r.service_name, clientName: r.client_name, clientPhone: r.client_phone,
-  clientTgChat: r.client_tg_chat || '', clientTgUser: r.client_tg_user || '',
+  clientTgChat: r.client_tg_chat || '', clientTgUser: r.client_tg_user || '', isBonus: !!Number(r.is_bonus || 0),
 });
 
 /** Ближайшие живые записи клиента (для «Мои записи» в боте). */
@@ -541,6 +542,24 @@ async function hasClash(t, staffId, startsAt, endsAt, excludeId = null) {
  * строки мастера (FOR UPDATE), чтобы два одновременных запроса не прошли проверку оба.
  * В SQLite писатель всегда один (BEGIN IMMEDIATE).
  */
+/** Сколько визитов осталось до бесплатного: 0 — следующий визит бонусный; null — программа выключена. */
+export const bonusLeft = (done, every) => (every >= 2 ? (every - 1) - (done % every) : null);
+
+/**
+ * Положение клиента в бонусной программе. Считаются только состоявшиеся визиты; пока у клиента
+ * уже есть записанный бонусный визит, второй бонус не выдаётся.
+ * @returns {Promise<{done:number, left:number, next:boolean}|null>} null — программа выключена
+ */
+export async function bonusPreview(salonId, clientId, every, t = db) {
+  if (!(every >= 2)) return null;
+  const done = Number((await t.get(`SELECT COUNT(*) AS n FROM appointments
+    WHERE salon_id = ? AND client_id = ? AND status = 'done'`, [salonId, clientId]))?.n || 0);
+  const pending = !!(await t.get(`SELECT id FROM appointments
+    WHERE salon_id = ? AND client_id = ? AND is_bonus = 1 AND status = 'booked'`, [salonId, clientId]));
+  const left = bonusLeft(done, every);
+  return { done, left, next: left === 0 && !pending };
+}
+
 export async function createAppointment(salonId, a) {
   const id = await db.tx(async (t) => {
     if (t.kind === 'postgres') await t.run('SELECT id FROM staff WHERE id = ? FOR UPDATE', [a.staffId]);
@@ -548,13 +567,17 @@ export async function createAppointment(salonId, a) {
     const client = a.clientId
       ? { id: a.clientId }
       : await findOrCreateClient(salonId, { name: a.clientName, phone: a.clientPhone || '' }, t);
+    // Бонусный визит: каждый N-й состоявшийся — бесплатно. Решается здесь, в той же транзакции.
+    const every = Number((await t.get('SELECT bonus_every FROM salons WHERE id = ?', [salonId]))?.bonus_every || 0);
+    const bonus = await bonusPreview(salonId, client.id, every, t);
+    const isBonus = !!bonus?.next;
     const apptId = makeId('ap');
     const ts = now();
     await t.run(`INSERT INTO appointments (id, salon_id, staff_id, service_id, client_id, starts_at, ends_at,
-                   status, price, note, source, created_by, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, 'booked', ?, ?, ?, ?, ?, ?)`,
+                   status, price, note, source, created_by, created_at, updated_at, is_bonus)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, 'booked', ?, ?, ?, ?, ?, ?, ?)`,
       [apptId, salonId, a.staffId, a.serviceId, client.id, a.startsAt, a.endsAt,
-        a.price || 0, a.note || '', a.source || 'app', a.createdBy || null, ts, ts]);
+        isBonus ? 0 : (a.price || 0), a.note || '', a.source || 'app', a.createdBy || null, ts, ts, isBonus ? 1 : 0]);
     return apptId;
   }).catch(rethrowUnique);
   return getAppointment(salonId, id);

@@ -46,6 +46,7 @@ export const SCHEMAS = {
     slotStepMin: { type: 'number', required: false, oneOf: SLOT_STEPS },
     slug:        { type: 'string', required: false, max: 40 },     // имя салона в ссылке записи
     reminders:   { type: 'boolean', required: false },             // напоминания клиентам в Telegram
+    bonusEvery:  { type: 'number', required: false, min: 0, max: 20 }, // каждый N-й визит бесплатно; 0 — выкл
   },
   user: {
     name:     { type: 'string', required: true, max: 120 },

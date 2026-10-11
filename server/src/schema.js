@@ -175,6 +175,14 @@ export const MIGRATIONS = [
       `ALTER TABLE salons ADD COLUMN plan TEXT NOT NULL DEFAULT 'free'`,
     ],
   },
+  {
+    // T-27: бонусные визиты. bonus_every = N — каждый N-й состоявшийся визит бесплатный (0 — выкл).
+    version: 5,
+    statements: [
+      `ALTER TABLE salons ADD COLUMN bonus_every INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE appointments ADD COLUMN is_bonus INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
 ];
 
 /** Применяет недостающие версии. Вызывается при старте сервера и в тестах. */

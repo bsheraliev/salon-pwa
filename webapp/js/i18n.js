@@ -18,6 +18,8 @@ const RU = {
   'settings.planPro': 'Про — без ограничений', 'settings.planHint': 'Тариф меняет владелец сервиса.',
   'settings.backup': 'Резервная копия', 'settings.backupHint': 'Все данные салона одним файлом: мастера, услуги, клиенты, записи. Только владелец.',
   'settings.download': 'Скачать копию (JSON)', 'settings.policy': 'Политика обработки данных',
+  'settings.bonus': 'Бонус: каждый N-й визит бесплатно',
+  'settings.bonusHint': '0 — выключено. Например, 5: четыре визита оплачены, пятый бесплатный. Считаются состоявшиеся визиты.',
 
   'mail.title': 'Рассылки', 'mail.new': 'Новая рассылка', 'mail.empty': 'Рассылок ещё не было.',
   'mail.gapHint': 'Уходят только клиентам с Telegram и с согласием; одному клиенту — не чаще раза в {n} дн.',
@@ -61,6 +63,8 @@ const RU = {
   'clients.empty': 'Клиенты появляются здесь сами после первой записи. Можно добавить и вручную.',
   'clients.birthday': 'День рождения', 'clients.marketing': 'Согласен на новости салона в Telegram',
   'clients.tg': 'Telegram подключён', 'clients.noTg': 'Telegram не подключён — рассылки и напоминания не дойдут',
+  'clients.bonusNext': 'следующий визит бесплатный', 'clients.bonusLeft': 'До бесплатного визита: {n}',
+  'clients.bonusPending': 'Бесплатный визит уже записан',
   'journal.noStaff': 'Добавьте мастеров и услуги — журнал появится здесь.',
   'journal.hint': 'Нажмите на свободное место в колонке мастера, чтобы записать клиента.',
 
@@ -73,6 +77,7 @@ const RU = {
   'appt.status': 'Статус', 'appt.markDone': 'Пришёл', 'appt.markNoShow': 'Не пришёл', 'appt.cancel': 'Отменить запись',
   'appt.restore': 'Вернуть в запись', 'appt.cancelConfirm': 'Отменить эту запись?', 'appt.move': 'Перенести',
   'appt.moved': 'Запись перенесена', 'appt.saveNote': 'Сохранить заметку',
+  'appt.bonus': 'бонусный визит, бесплатно', 'appt.createdBonus': 'Запись создана — бонусный визит, бесплатно',
 
   'status.booked': 'Записан', 'status.done': 'Пришёл', 'status.no_show': 'Не пришёл', 'status.cancelled': 'Отменена',
 
@@ -144,6 +149,8 @@ const TG = {
   'clients.empty': 'Мизоҷон пас аз қайди аввал худашон дар ин ҷо пайдо мешаванд. Дастӣ ҳам илова кардан мумкин.',
   'clients.birthday': 'Рӯзи таваллуд', 'clients.marketing': 'Ба гирифтани хабарҳои салон дар Telegram розӣ аст',
   'clients.tg': 'Telegram пайваст аст', 'clients.noTg': 'Telegram пайваст нест — хабарномаҳо ва хотиррасониҳо намерасанд',
+  'clients.bonusNext': 'ташрифи навбатӣ ройгон', 'clients.bonusLeft': 'То ташрифи ройгон: {n}',
+  'clients.bonusPending': 'Ташрифи ройгон аллакай қайд шудааст',
 
   'appt.new': 'Қайди нав', 'appt.service': 'Хизмат', 'appt.staff': 'Усто', 'appt.anyStaff': '— ҳар усто —',
   'appt.date': 'Сана', 'appt.time': 'Вақт', 'appt.client': 'Мизоҷ', 'appt.clientName': 'Номи мизоҷ',
@@ -154,6 +161,7 @@ const TG = {
   'appt.status': 'Ҳолат', 'appt.markDone': 'Омад', 'appt.markNoShow': 'Наомад', 'appt.cancel': 'Қайдро бекор кардан',
   'appt.restore': 'Ба қайд баргардонидан', 'appt.cancelConfirm': 'Ин қайдро бекор кунем?', 'appt.move': 'Гузаронидан',
   'appt.moved': 'Қайд гузаронида шуд', 'appt.saveNote': 'Эзоҳро нигоҳ доштан',
+  'appt.bonus': 'ташрифи бонусӣ, ройгон', 'appt.createdBonus': 'Қайд сохта шуд — ташрифи бонусӣ, ройгон',
 
   'status.booked': 'Қайд шуда', 'status.done': 'Омад', 'status.no_show': 'Наомад', 'status.cancelled': 'Бекор шуда',
 
@@ -211,6 +219,8 @@ const TG = {
   'settings.planPro': 'Про — бе маҳдудият', 'settings.planHint': 'Тарифро соҳиби хидмат иваз мекунад.',
   'settings.backup': 'Нусхаи эҳтиётӣ', 'settings.backupHint': 'Ҳамаи маълумоти салон дар як файл: устоҳо, хизматҳо, мизоҷон, қайдҳо. Танҳо соҳиб.',
   'settings.download': 'Боргирии нусха (JSON)', 'settings.policy': 'Сиёсати коркарди маълумот',
+  'settings.bonus': 'Бонус: ҳар ташрифи N-ум ройгон',
+  'settings.bonusHint': '0 — хомӯш. Масалан, 5: чор ташриф пулакӣ, панҷум ройгон. Ташрифҳои анҷомёфта ҳисоб мешаванд.',
 
   'role.owner': 'Соҳиб', 'role.admin': 'Маъмур', 'role.master': 'Усто',
   'lang.ru': 'Русӣ', 'lang.tg': 'Тоҷикӣ',
