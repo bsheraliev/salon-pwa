@@ -18,4 +18,6 @@ services:
         value: "*"
       - key: SESSION_DAYS
         value: "30"
-      # PORT Render задаёт сам — сервер читает process.env.PORT
+      - key: BOT_TOKEN            # токен Telegram-бота записи от @BotFather; пусто — бот выключен
+        sync: false
+      # PORT и RENDER_EXTERNAL_URL (публичный адрес для webhook) Render задаёт сам

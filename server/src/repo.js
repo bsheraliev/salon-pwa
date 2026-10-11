@@ -4,6 +4,7 @@
 
 import * as db from './db.js';
 import { makeId } from '../../contracts/index.js';
+import { slugify } from './slug.js';
 
 const now = () => new Date().toISOString();
 
@@ -23,25 +24,47 @@ export class ConflictError extends Error {
 
 const toSalon = (r) => r && ({
   id: r.id, name: r.name, tz: r.tz, phone: r.phone, address: r.address, lang: r.lang,
-  slotStepMin: Number(r.slot_step_min), createdAt: r.created_at,
+  slotStepMin: Number(r.slot_step_min), slug: r.slug || '', reminders: r.reminders === undefined || !!Number(r.reminders),
+  createdAt: r.created_at,
 });
 
+/** Свободное имя для ссылки: из названия, при занятости — с номером. */
+async function uniqueSlug(name, t = db, excludeId = null) {
+  const base = slugify(name);
+  for (let i = 0; i < 50; i++) {
+    const cand = i ? `${base}-${i + 1}` : base;
+    const r = await t.get('SELECT id FROM salons WHERE slug = ?', [cand]);
+    if (!r || r.id === excludeId) return cand;
+  }
+  return `${base}-${makeId('').slice(1, 7)}`;
+}
+
 export async function createSalon({ name, lang = 'ru', tz = 'Asia/Dushanbe' }, t = db) {
-  const s = { id: makeId('sl'), name, tz, phone: '', address: '', lang, slotStepMin: 15, createdAt: now() };
-  await t.run(`INSERT INTO salons (id, name, tz, phone, address, lang, slot_step_min, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [s.id, s.name, s.tz, s.phone, s.address, s.lang, s.slotStepMin, s.createdAt]);
+  const s = { id: makeId('sl'), name, tz, phone: '', address: '', lang, slotStepMin: 15,
+    slug: await uniqueSlug(name, t), reminders: true, createdAt: now() };
+  await t.run(`INSERT INTO salons (id, name, tz, phone, address, lang, slot_step_min, slug, reminders, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+    [s.id, s.name, s.tz, s.phone, s.address, s.lang, s.slotStepMin, s.slug, s.createdAt]);
   return s;
 }
 
 export const getSalon = async (id) => toSalon(await db.get('SELECT * FROM salons WHERE id = ?', [id]));
+export const getSalonBySlug = async (slug) => toSalon(await db.get('SELECT * FROM salons WHERE slug = ?', [slug]));
+
+/** Салонам, заведённым до появления ссылок, выдаём имя при старте сервера. */
+export async function ensureSlugs() {
+  const rows = await db.all(`SELECT id, name FROM salons WHERE slug IS NULL OR slug = ''`);
+  for (const r of rows) await db.run('UPDATE salons SET slug = ? WHERE id = ?', [await uniqueSlug(r.name), r.id]);
+  return rows.length;
+}
 
 export async function updateSalon(id, patch) {
   const cur = await getSalon(id);
   if (!cur) return null;
   const n = merge(cur, patch);
-  await db.run('UPDATE salons SET name = ?, tz = ?, phone = ?, address = ?, lang = ?, slot_step_min = ? WHERE id = ?',
-    [n.name, n.tz, n.phone, n.address, n.lang, n.slotStepMin, id]);
+  await db.run(`UPDATE salons SET name = ?, tz = ?, phone = ?, address = ?, lang = ?, slot_step_min = ?,
+                slug = ?, reminders = ? WHERE id = ?`,
+    [n.name, n.tz, n.phone, n.address, n.lang, n.slotStepMin, n.slug, n.reminders ? 1 : 0, id]);
   return n;
 }
 
@@ -212,8 +235,17 @@ export async function updateService(salonId, id, patch) {
 // ───────────────────────── Клиенты
 
 const toClient = (r) => r && ({
-  id: r.id, salonId: r.salon_id, name: r.name, phone: r.phone, note: r.note, createdAt: r.created_at,
+  id: r.id, salonId: r.salon_id, name: r.name, phone: r.phone, note: r.note,
+  tgUserId: r.tg_user_id || '', tgChatId: r.tg_chat_id || '', createdAt: r.created_at,
 });
+
+/** Клиент салона по его Telegram-аккаунту (для бота). */
+export const findClientByTg = async (salonId, tgUserId) =>
+  toClient(await db.get('SELECT * FROM clients WHERE salon_id = ? AND tg_user_id = ?', [salonId, String(tgUserId)]));
+
+/** Привязать карточку клиента к Telegram: дальше бот не спрашивает имя и телефон. */
+export const linkClientTg = (clientId, tgUserId, tgChatId) =>
+  db.run('UPDATE clients SET tg_user_id = ?, tg_chat_id = ? WHERE id = ?', [String(tgUserId), String(tgChatId), clientId]);
 
 export const getClient = async (salonId, id) =>
   toClient(await db.get('SELECT * FROM clients WHERE id = ? AND salon_id = ?', [id, salonId]));
@@ -233,12 +265,31 @@ export async function searchClients(salonId, q = '', limit = 50) {
   return rows.map((r) => ({ ...toClient(r), visits: Number(r.visits), lastVisit: r.last_visit || null }));
 }
 
-export async function createClient(salonId, { name, phone = '', note = '' }, t = db) {
-  const c = { id: makeId('cl'), salonId, name, phone, note, createdAt: now() };
-  await t.run(`INSERT INTO clients (id, salon_id, name, phone, note, search, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [c.id, salonId, name, phone, note, searchKey(name, phone), c.createdAt]);
+export async function createClient(salonId, { name, phone = '', note = '', tgUserId = '', tgChatId = '' }, t = db) {
+  const c = { id: makeId('cl'), salonId, name, phone, note, tgUserId: String(tgUserId), tgChatId: String(tgChatId), createdAt: now() };
+  await t.run(`INSERT INTO clients (id, salon_id, name, phone, note, search, tg_user_id, tg_chat_id, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [c.id, salonId, name, phone, note, searchKey(name, phone), c.tgUserId, c.tgChatId, c.createdAt]);
   return c;
+}
+
+// ───────────────────────── Диалоги бота (где в сценарии каждый чат)
+
+const toSession = (r) => r && ({
+  chatId: r.chat_id, salonId: r.salon_id, tgUserId: r.tg_user_id, state: r.state,
+  data: JSON.parse(r.data || '{}'), updatedAt: r.updated_at,
+});
+
+export const getBotSession = async (chatId) =>
+  toSession(await db.get('SELECT * FROM bot_sessions WHERE chat_id = ?', [String(chatId)]));
+
+export async function setBotSession(chatId, { salonId, tgUserId = '', state = 'menu', data = {} }) {
+  await db.run(`INSERT INTO bot_sessions (chat_id, salon_id, tg_user_id, state, data, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT (chat_id) DO UPDATE SET salon_id = excluded.salon_id, tg_user_id = excluded.tg_user_id,
+                  state = excluded.state, data = excluded.data, updated_at = excluded.updated_at`,
+    [String(chatId), salonId, String(tgUserId), state, JSON.stringify(data), now()]);
+  return { chatId: String(chatId), salonId, tgUserId: String(tgUserId), state, data };
 }
 
 /** По телефону находим существующего клиента; без телефона — заводим нового. */
@@ -262,7 +313,8 @@ export async function updateClient(salonId, id, patch) {
 // ───────────────────────── Записи
 
 const APPT_SELECT = `
-  SELECT a.*, s.name AS staff_name, sv.name AS service_name, c.name AS client_name, c.phone AS client_phone
+  SELECT a.*, s.name AS staff_name, sv.name AS service_name, c.name AS client_name, c.phone AS client_phone,
+         c.tg_chat_id AS client_tg_chat, c.tg_user_id AS client_tg_user
   FROM appointments a
   JOIN staff s ON s.id = a.staff_id
   JOIN services sv ON sv.id = a.service_id
@@ -273,7 +325,28 @@ const toAppt = (r) => r && ({
   startsAt: r.starts_at, endsAt: r.ends_at, status: r.status, price: Number(r.price), note: r.note,
   source: r.source, createdBy: r.created_by, createdAt: r.created_at, updatedAt: r.updated_at,
   staffName: r.staff_name, serviceName: r.service_name, clientName: r.client_name, clientPhone: r.client_phone,
+  clientTgChat: r.client_tg_chat || '', clientTgUser: r.client_tg_user || '',
 });
+
+/** Ближайшие живые записи клиента (для «Мои записи» в боте). */
+export async function listUpcomingForClient(salonId, clientId, fromIso, limit = 10) {
+  return (await db.all(APPT_SELECT + ` WHERE a.salon_id = ? AND a.client_id = ? AND a.status = 'booked'
+    AND a.starts_at >= ? ORDER BY a.starts_at LIMIT ?`, [salonId, clientId, fromIso, limit])).map(toAppt);
+}
+
+/**
+ * Записи, которым пора напомнить: живые, у клиента есть чат в Telegram, у салона напоминания
+ * включены, начало в (from, to], отметки ещё нет. kind — '24' или '2'.
+ */
+export async function dueReminders(kind, fromIso, toIso) {
+  const col = kind === '24' ? 'reminded24' : 'reminded2';
+  return (await db.all(APPT_SELECT + ` JOIN salons sl ON sl.id = a.salon_id
+    WHERE a.status = 'booked' AND c.tg_chat_id <> '' AND sl.reminders = 1
+      AND a.starts_at > ? AND a.starts_at <= ? AND a.${col} = 0 ORDER BY a.starts_at`, [fromIso, toIso])).map(toAppt);
+}
+
+export const markReminded = (id, kind) =>
+  db.run(`UPDATE appointments SET ${kind === '24' ? 'reminded24' : 'reminded2'} = 1 WHERE id = ?`, [id]);
 
 /** Записи салона, начинающиеся в [from, to). */
 export async function listAppointments(salonId, { from, to, staffId = null, clientId = null }) {

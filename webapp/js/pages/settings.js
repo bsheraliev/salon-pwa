@@ -33,6 +33,17 @@ export function pageSettings() {
       ${canEdit ? `<div class="row"><button class="primary" id="saveSalon">${esc(t('common.save'))}</button><span class="err" id="salonErr" hidden></span></div>` : ''}
     </div>
 
+    <div class="card" id="tgCard">
+      <h3>${esc(t('settings.telegram'))}</h3>
+      <p class="muted" id="tgStatus">${esc(t('common.loading'))}</p>
+      <div id="tgBody" hidden>
+        ${field(t('settings.botLink'), '<div class="row"><input id="botLink" readonly style="flex:1;min-width:200px"><button class="ghost" id="copyLink">' + esc(t('settings.copy')) + '</button></div>', t('settings.botHint'))}
+        ${field(t('settings.slug'), `<input id="sSlug" maxlength="40" pattern="[a-z0-9-]+" ${dis}>`, t('settings.slugHint'))}
+        <label class="check"><input type="checkbox" id="sReminders" ${dis}> ${esc(t('settings.reminders'))}</label>
+        ${canEdit ? `<div class="row" style="margin-top:10px"><button class="primary" id="saveTg">${esc(t('common.save'))}</button><span class="err" id="tgErr" hidden></span></div>` : ''}
+      </div>
+    </div>
+
     ${canEdit ? `<div class="card">
       <h3>${esc(t('settings.users'))}</h3>
       <p class="muted">${esc(t('settings.usersHint'))}</p>
@@ -54,6 +65,36 @@ export function pageSettings() {
     </div>`;
 
   const $ = (s) => /** @type {HTMLInputElement} */ (el.querySelector(s));
+
+  // Ссылка записи и напоминания: свежие данные с сервера (имя бота знает только он).
+  async function loadTelegram() {
+    const r = await apiGet('/api/salon');
+    if (!r.ok) { $('#tgStatus').textContent = r.error || ''; return; }
+    const s = r.data;
+    store.set('salon', s);
+    $('#tgStatus').textContent = s.botConfigured ? '' : t('settings.botOff');
+    $('#tgStatus').hidden = !!s.botConfigured;
+    $('#tgBody').hidden = false;
+    $('#botLink').value = s.botLink || '';
+    $('#botLink').closest('.field').hidden = !s.botLink;
+    $('#sSlug').value = s.slug || '';
+    $('#sReminders').checked = !!s.reminders;
+  }
+  loadTelegram();
+  $('#copyLink').onclick = async () => {
+    try { await navigator.clipboard.writeText($('#botLink').value); toast(t('settings.copied'), 'ok'); }
+    catch { $('#botLink').select(); }
+  };
+  if (canEdit) {
+    $('#saveTg').onclick = async () => {
+      const err = $('#tgErr');
+      err.hidden = true;
+      const r = await apiPatch('/api/salon', { slug: $('#sSlug').value.trim(), reminders: $('#sReminders').checked });
+      if (!r.ok) { err.textContent = r.error || ''; err.hidden = false; return; }
+      toast(t('common.saved'), 'ok');
+      loadTelegram();
+    };
+  }
 
   if (canEdit) {
     $('#saveSalon').onclick = async () => {

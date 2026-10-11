@@ -67,6 +67,12 @@ const RU = {
   'settings.server': 'Сервер', 'settings.serverHint': 'Пусто — тот же адрес, с которого открыто приложение.',
   'settings.check': 'Проверить связь', 'settings.account': 'Вы вошли как', 'settings.logout': 'Выйти',
   'settings.version': 'Версия приложения', 'settings.disabled': 'отключён',
+  'settings.telegram': 'Запись через Telegram', 'settings.botLink': 'Ссылка для клиентов',
+  'settings.copy': 'Скопировать', 'settings.copied': 'Скопировано',
+  'settings.slug': 'Имя салона в ссылке', 'settings.slugHint': 'Латиница, цифры и дефис. Смените — старые ссылки перестанут работать.',
+  'settings.reminders': 'Напоминать клиентам в Telegram за сутки и за два часа',
+  'settings.botHint': 'Дайте эту ссылку клиентам: в соцсетях, на визитке, в QR-коде. Открыв её, клиент сразу попадает в запись вашего салона.',
+  'settings.botOff': 'Бот не подключён. Чтобы клиенты записывались через Telegram, владелец сервиса задаёт токен бота на сервере.',
 
   'role.owner': 'Владелец', 'role.admin': 'Администратор', 'role.master': 'Мастер',
   'lang.ru': 'Русский', 'lang.tg': 'Тоҷикӣ',

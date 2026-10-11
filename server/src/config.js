@@ -3,8 +3,10 @@
 
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
 const serverDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const botToken = process.env.BOT_TOKEN || '';
 
 export const config = {
   port: Number(process.env.PORT) || 8210,
@@ -23,4 +25,13 @@ export const config = {
 
   // Папка PWA, которую сервер отдаёт как статику (один сервис на Render = и API, и приложение).
   webappDir: path.resolve(serverDir, '..', 'webapp'),
+
+  // Telegram-бот записи. Токен — от @BotFather, вводит владелец в панели Render. Публичный адрес
+  // Render подставляет сам (RENDER_EXTERNAL_URL); без него webhook не ставится — бот молчит.
+  botToken,
+  publicUrl: process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '',
+  // Секрет, по которому webhook отличает Telegram от посторонних. Выводится из токена,
+  // если не задан отдельно.
+  botWebhookSecret: process.env.BOT_WEBHOOK_SECRET
+    || (botToken ? crypto.createHash('sha256').update(botToken).digest('hex').slice(0, 40) : ''),
 };

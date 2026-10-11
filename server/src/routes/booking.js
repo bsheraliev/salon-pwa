@@ -2,11 +2,11 @@
 /* Журнал: свободные слоты, записи, клиенты. Доступно всем ролям салона. */
 
 import { Router } from 'express';
-import { validate, normPhone, fmtMin, ok } from '../../../contracts/index.js';
+import { validate, normPhone, ok } from '../../../contracts/index.js';
 import * as repo from '../repo.js';
 import { requireAuth, httpError } from '../auth.js';
-import { isValidDay, localToUtc, weekdayOf, todayIn, utcToLocal, addDays } from '../tz.js';
-import { freeSlots, ceilToStep } from '../slots.js';
+import { isValidDay, localToUtc, todayIn, utcToLocal, addDays } from '../tz.js';
+import { freeSlotsFor, workWindows, addMin, minutesFrom } from '../booking.js';
 
 export const bookingRouter = Router();
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -21,20 +21,8 @@ const parseIso = (s) => {
   if (!Number.isFinite(t)) throw httpError(400, 'startsAt: нужна дата-время ISO 8601');
   return new Date(t).toISOString();
 };
-const addMin = (iso, min) => new Date(Date.parse(iso) + min * 60000).toISOString();
-/** Минуты от локальной полуночи `dayFrom` (UTC-момент начала дня) до момента iso. */
-const minutesFrom = (dayFrom, iso) => Math.round((Date.parse(iso) - Date.parse(dayFrom)) / 60000);
 
 bookingRouter.use(requireAuth);
-
-/** Рабочие окна мастеров салона на дату: { staffId → { startMin, endMin } | null }. */
-async function workWindows(salonId, day, staffList) {
-  const sched = await repo.schedulesForWeekday(salonId, weekdayOf(day));
-  const off = await repo.daysOffForDay(salonId, day);
-  const out = {};
-  for (const s of staffList) out[s.id] = off.has(s.id) ? null : (sched[s.id] || null);
-  return out;
-}
 
 /**
  * Свободное время: ?date=ГГГГ-ММ-ДД&serviceId=…[&staffId=…].
@@ -53,29 +41,7 @@ bookingRouter.get('/slots', wrap(async (req, res) => {
     if (!staffList.length) throw httpError(404, 'мастер не найден');
   }
 
-  const dayFrom = localToUtc(day, 0, salon.tz);
-  const dayTo = localToUtc(day, 1440, salon.tz);
-  const windows = await workWindows(salon.id, day, staffList);
-  const busy = await repo.listBusy(salon.id, dayFrom, dayTo);
-
-  // Сегодня не предлагаем прошедшее время; округляем вверх к шагу сетки.
-  let notBeforeMin = -Infinity;
-  if (day === todayIn(salon.tz)) {
-    notBeforeMin = ceilToStep(utcToLocal(new Date().toISOString(), salon.tz).minutes, salon.slotStepMin);
-  }
-
-  const data = staffList.map((s) => {
-    const mine = busy.filter((b) => b.staffId === s.id)
-      .map((b) => ({ startMin: minutesFrom(dayFrom, b.startsAt), endMin: minutesFrom(dayFrom, b.endsAt) }));
-    const mins = freeSlots({
-      work: windows[s.id], durationMin: service.durationMin, stepMin: salon.slotStepMin, busy: mine, notBeforeMin,
-    });
-    return {
-      staffId: s.id, staffName: s.name,
-      slots: mins.map((min) => ({ min, time: fmtMin(min), startsAt: addMin(dayFrom, min) })),
-    };
-  });
-  res.json(ok(data));
+  res.json(ok(await freeSlotsFor(salon, service, staffList, day)));
 }));
 
 /**

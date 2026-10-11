@@ -4,7 +4,16 @@
 import { Router } from 'express';
 import { validate, normPhone, ok } from '../../../contracts/index.js';
 import * as repo from '../repo.js';
+import * as tg from '../telegram.js';
+import { isSlug } from '../slug.js';
 import { hashPassword, requireAuth, requireRole, httpError } from '../auth.js';
+
+/** Ссылка записи для клиентов, если бот подключён. */
+const withBotLink = (salon) => ({
+  ...salon,
+  botLink: tg.botUsername() && salon.slug ? `https://t.me/${tg.botUsername()}?start=${salon.slug}` : '',
+  botConfigured: tg.botConfigured(),
+});
 
 export const salonRouter = Router();
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -17,7 +26,7 @@ function check(schema, body) {
 salonRouter.use(requireAuth);
 
 salonRouter.get('/salon', wrap(async (req, res) => {
-  res.json(ok(await repo.getSalon(req.user.salonId)));
+  res.json(ok(withBotLink(await repo.getSalon(req.user.salonId))));
 }));
 
 salonRouter.patch('/salon', requireRole('owner', 'admin'), wrap(async (req, res) => {
@@ -26,7 +35,12 @@ salonRouter.patch('/salon', requireRole('owner', 'admin'), wrap(async (req, res)
     try { new Intl.DateTimeFormat('en-US', { timeZone: req.body.tz }); }
     catch { throw httpError(400, 'tz: неизвестный часовой пояс'); }
   }
-  res.json(ok(await repo.updateSalon(req.user.salonId, req.body)));
+  if (req.body.slug !== undefined) {
+    if (!isSlug(req.body.slug)) throw httpError(400, 'slug: 3–40 символов, латиница, цифры и дефис');
+    const other = await repo.getSalonBySlug(req.body.slug);
+    if (other && other.id !== req.user.salonId) throw httpError(409, 'такое имя ссылки уже занято');
+  }
+  res.json(ok(withBotLink(await repo.updateSalon(req.user.salonId, req.body))));
 }));
 
 salonRouter.get('/users', requireRole('owner', 'admin'), wrap(async (req, res) => {
