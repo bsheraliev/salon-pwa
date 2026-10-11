@@ -7,6 +7,11 @@ const RU = {
   'nav.journal': 'Журнал', 'nav.clients': 'Клиенты', 'nav.staff': 'Мастера', 'nav.services': 'Услуги', 'nav.settings': 'Настройки',
   'net.online': 'сеть есть', 'net.offline': 'офлайн',
   'api.timeout': 'сервер не ответил', 'api.offline': 'нет связи с сервером',
+  'offline.cached': 'Без связи — показаны данные на {time}', 'offline.pending': 'в очереди: {n}',
+  'offline.queued': 'Связи нет — изменение сохранится, когда она появится',
+  'offline.synced': 'Отложенные изменения отправлены: {n}',
+  'offline.failed': 'Отложенное изменение не принято: {error}',
+  'offline.noBooking': 'Новая запись без связи невозможна: время проверяет сервер',
 
   'common.save': 'Сохранить', 'common.cancel': 'Отмена', 'common.close': 'Закрыть', 'common.add': 'Добавить',
   'common.edit': 'Изменить', 'common.delete': 'Удалить', 'common.loading': 'загружаю…', 'common.saved': 'Сохранено',
