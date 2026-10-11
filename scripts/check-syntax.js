@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const dirs = ['contracts', 'webapp/js', 'webapp/js/pages', 'server/src', 'server/src/routes'];
+const dirs = ['contracts', 'webapp/js', 'webapp/js/pages', 'webapp/client', 'server/src', 'server/src/routes'];
 const files = [path.join(root, 'webapp/sw.js')];
 for (const d of dirs) {
   for (const f of readdirSync(path.join(root, d))) {
