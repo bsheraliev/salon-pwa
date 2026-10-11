@@ -20,6 +20,8 @@ export const SEGMENT_TYPES = ['all', 'inactive', 'birthday', 'service'];
 export const MAILING_STATUSES = ['scheduled', 'sending', 'done', 'cancelled'];
 /** Тарифы: free — один мастер и без рассылок; pro — без ограничений. */
 export const PLANS = ['free', 'pro'];
+/** На сколько месяцев можно оплатить тариф «Про» за один раз. */
+export const PAY_MONTHS = [1, 3, 12];
 
 /**
  * Описание сущностей: тип поля, обязательность, пределы. Хватает без Zod и без сборки.

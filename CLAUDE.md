@@ -37,7 +37,8 @@ PostgreSQL в проде) + Vitest + GitHub Actions + Render. План S1–S6 �
   Новая строка — сразу в оба языка; таджикский помечен черновиком до проверки носителем.
 - **Зависимости.** Новая строка в `package.json` — отдельно обоснованная (решение в DECISIONS.md).
   Сейчас их три: express, pg, qrcode.
-- **Секреты** (`DATABASE_URL`, `BOT_TOKEN`, `ADMIN_TOKEN`) вводит владелец в панели Render и в
+- **Секреты** (`DATABASE_URL`, `BOT_TOKEN`, `ADMIN_TOKEN`, `ALIF_TOKEN`, `ALIF_SECRET`) и цену тарифа
+  (`PRO_PRICE_TJS`) вводит владелец в панели Render и в
   секретах GitHub; в код, чат и заметки не копировать. Тестовые входы — только на локальной базе.
 - **Обращения.** Слова клиента сначала — карточкой в Issues (дословно, дата, имя), потом работа.
 
@@ -55,8 +56,8 @@ npm run check
 На localhost service worker работает «сначала сеть»; в проде — из кэша, обновление в фоне.
 Офлайн проверяется руками: `preview_stop` → обновить страницу → действие → `preview_start`.
 Приложение клиента (Mini App) без Telegram: `preview_start salon-tma` (порт 8211; нужен
-`server/.env.local` с `BOT_TOKEN=test-token`, `PORT=8211`, `SQLITE_PATH=<копия демо-базы>` — файл
-не в git), затем открыть ссылку из `node scripts/tma-link.js <имя салона>`.
+`server/.env.local` с `BOT_TOKEN=test-token`, `PORT=8211`, `SQLITE_PATH=<копия демо-базы>`, для симуляции
+оплаты ещё `PAYMENT_PROVIDER=dev` и `PRO_PRICE_TJS=100` — файл не в git), затем открыть ссылку из `node scripts/tma-link.js <имя салона>`.
 
 ## Где что
 | Что | Где |
@@ -72,6 +73,7 @@ npm run check
 | Бот | `server/src/telegram.js` (клиент Bot API, сеть подменяется в тестах), `bot.js` (сценарий и тексты), `reminders.js`, `slug.js` |
 | Приложение клиента в Telegram | `webapp/client/` (свой шелл и тексты), `server/src/routes/client.js`, `server/src/tma.js` (подпись initData), `scripts/tma-link.js` |
 | Рассылки и отчёты | `server/src/segments.js`, `mailings.js`, `reports.js` |
+| Оплата тарифа | `server/src/payments.js` (адаптер Alif / dev), `routes/billing.js` (раздел салона и вебхук), `repo.payOrder` (срок `plan_until`) |
 | Пароли, сеансы, лимит входа | `server/src/auth.js`, `ratelimit.js` |
 | Тесты | `server/test/*.test.js` (`helpers.js` поднимает сервер на своей SQLite, салон сразу на тарифе pro) |
 | Деплой и копии | `render.yaml`, `.github/workflows/ci.yml`, `.github/workflows/backup.yml`, `docs/RUNBOOK.md` |

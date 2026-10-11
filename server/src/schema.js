@@ -183,6 +183,28 @@ export const MIGRATIONS = [
       `ALTER TABLE appointments ADD COLUMN is_bonus INTEGER NOT NULL DEFAULT 0`,
     ],
   },
+  {
+    // T-30: оплата тарифа. plan_until — до какого момента оплачен «Про» ('' — без срока, выдан вручную).
+    version: 6,
+    statements: [
+      `ALTER TABLE salons ADD COLUMN plan_until TEXT NOT NULL DEFAULT ''`,
+      `CREATE TABLE IF NOT EXISTS orders (
+         id           TEXT PRIMARY KEY,
+         salon_id     TEXT NOT NULL REFERENCES salons(id),
+         plan         TEXT NOT NULL DEFAULT 'pro',
+         months       INTEGER NOT NULL,
+         amount       INTEGER NOT NULL,
+         currency     TEXT NOT NULL DEFAULT 'TJS',
+         status       TEXT NOT NULL DEFAULT 'pending',
+         provider     TEXT NOT NULL,
+         provider_ref TEXT NOT NULL DEFAULT '',
+         created_by   TEXT,
+         created_at   TEXT NOT NULL,
+         paid_at      TEXT NOT NULL DEFAULT ''
+       )`,
+      `CREATE INDEX IF NOT EXISTS orders_salon ON orders(salon_id, created_at)`,
+    ],
+  },
 ];
 
 /** Применяет недостающие версии. Вызывается при старте сервера и в тестах. */

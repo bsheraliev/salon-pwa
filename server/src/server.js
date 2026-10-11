@@ -18,6 +18,7 @@ import { mailingsRouter } from './routes/mailings.js';
 import { reportsRouter } from './routes/reports.js';
 import { adminRouter } from './routes/admin.js';
 import { clientRouter } from './routes/client.js';
+import { billingRouter, webhooksRouter } from './routes/billing.js';
 import * as tg from './telegram.js';
 import { tickReminders } from './reminders.js';
 import { tickMailings } from './mailings.js';
@@ -25,7 +26,8 @@ import { tickMailings } from './mailings.js';
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '1mb' }));
+  // Сырое тело нужно вебхуку оплаты: подпись провайдера считается по байтам, а не по разобранному JSON.
+  app.use(express.json({ limit: '1mb', verify: (req, _res, buf) => { /** @type {any} */ (req).rawBody = buf.toString('utf8'); } }));
 
   // CORS вручную: одна политика, без лишней зависимости. Нужен, если PWA живёт на другом домене.
   app.use('/api', (req, res, next) => {
@@ -47,11 +49,13 @@ export function createApp() {
   app.use('/api/telegram', telegramRouter);
   app.use('/api/admin', adminRouter);          // до защищённых роутеров: у него свой токен, не сеанс
   app.use('/api/client', clientRouter);        // приложение клиента в Telegram: вход по подписи initData
+  app.use('/api/webhooks', webhooksRouter);    // вебхуки оплаты: вход по подписи провайдера
   app.use('/api', salonRouter);
   app.use('/api', catalogRouter);
   app.use('/api', bookingRouter);
   app.use('/api', mailingsRouter);
   app.use('/api', reportsRouter);
+  app.use('/api', billingRouter);
   app.use('/api', (_req, res) => res.status(404).json(fail('нет такого маршрута')));
 
   // PWA. Оболочку кэширует service worker, поэтому с сервера — без долгого кэша.
@@ -63,7 +67,8 @@ export function createApp() {
   app.use((err, _req, res, _next) => {
     const status = err.status || (err.type === 'entity.parse.failed' ? 400 : 500);
     if (status >= 500) console.error('[api]', err);
-    res.status(status).json(fail(status >= 500 ? 'внутренняя ошибка сервера' : err.message));
+    // Текст ошибок 5xx наружу не отдаём, кроме написанных для пользователя (expose: true).
+    res.status(status).json(fail(status >= 500 && !err.expose ? 'внутренняя ошибка сервера' : err.message));
   });
 
   return app;
