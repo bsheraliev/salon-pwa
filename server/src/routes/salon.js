@@ -1,0 +1,60 @@
+// @ts-check
+/* Настройки салона и пользователи (владелец заводит администраторов и мастеров). */
+
+import { Router } from 'express';
+import { validate, normPhone, ok } from '../../../contracts/index.js';
+import * as repo from '../repo.js';
+import { hashPassword, requireAuth, requireRole, httpError } from '../auth.js';
+
+export const salonRouter = Router();
+const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+function check(schema, body) {
+  const problems = validate(schema, body || {});
+  if (problems.length) throw httpError(400, problems.join('; '));
+}
+
+salonRouter.use(requireAuth);
+
+salonRouter.get('/salon', wrap(async (req, res) => {
+  res.json(ok(await repo.getSalon(req.user.salonId)));
+}));
+
+salonRouter.patch('/salon', requireRole('owner', 'admin'), wrap(async (req, res) => {
+  check('salonPatch', req.body);
+  if (req.body.tz) {
+    try { new Intl.DateTimeFormat('en-US', { timeZone: req.body.tz }); }
+    catch { throw httpError(400, 'tz: неизвестный часовой пояс'); }
+  }
+  res.json(ok(await repo.updateSalon(req.user.salonId, req.body)));
+}));
+
+salonRouter.get('/users', requireRole('owner', 'admin'), wrap(async (req, res) => {
+  res.json(ok(await repo.listUsers(req.user.salonId)));
+}));
+
+/** Только владелец заводит входы. Мастеру можно привязать карточку мастера (staffId). */
+salonRouter.post('/users', requireRole('owner'), wrap(async (req, res) => {
+  check('user', req.body);
+  const phone = normPhone(req.body.phone);
+  if (phone.length < 8) throw httpError(400, 'phone: похоже, это не номер телефона');
+  if (await repo.findUserByPhone(phone)) throw httpError(409, 'пользователь с таким телефоном уже есть');
+  let staffId = null;
+  if (req.body.staffId) {
+    if (!(await repo.getStaff(req.user.salonId, req.body.staffId))) throw httpError(404, 'мастер не найден');
+    staffId = req.body.staffId;
+  }
+  const user = await repo.createUser({
+    salonId: req.user.salonId, name: req.body.name.trim(), phone,
+    passwordHash: hashPassword(req.body.password), role: req.body.role, staffId,
+  });
+  res.status(201).json(ok(user));
+}));
+
+salonRouter.patch('/users/:id', requireRole('owner'), wrap(async (req, res) => {
+  const { active, role, name } = req.body || {};
+  if (req.params.id === req.user.id && active === false) throw httpError(400, 'нельзя отключить самого себя');
+  const u = await repo.updateUser(req.user.salonId, req.params.id, { active, role, name });
+  if (!u) throw httpError(404, 'пользователь не найден');
+  res.json(ok(u));
+}));
