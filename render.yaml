@@ -1,0 +1,21 @@
+# Render Blueprint: один web-сервис отдаёт и API, и приложение (webapp/).
+# Деплой: Render → New → Blueprint → этот репозиторий. Секреты (DATABASE_URL) вводятся
+# в панели Render (sync: false), в git не попадают. База — Neon PostgreSQL, см. docs/RUNBOOK.md.
+services:
+  - type: web
+    name: salon-api
+    runtime: node
+    rootDir: .
+    plan: free
+    buildCommand: npm --prefix server ci
+    startCommand: node server/src/server.js
+    autoDeploy: true
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL         # строка Neon с ?sslmode=require; без неё данные эфемерны (SQLite в контейнере)
+        sync: false
+      - key: CORS_ORIGIN          # origin приложения, если оно живёт отдельно (GitHub Pages); '*' — пока оба на одном адресе
+        value: "*"
+      - key: SESSION_DAYS
+        value: "30"
+      # PORT Render задаёт сам — сервер читает process.env.PORT

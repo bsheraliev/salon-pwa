@@ -1,0 +1,149 @@
+// @ts-check
+/* Настройки: салон, пользователи (владелец), адрес сервера, выход. */
+
+import { t } from '../i18n.js';
+import { store } from '../store.js';
+import { apiGet, apiPost, apiPatch, apiBase, currentUser, currentSalon, clearSession } from '../api.js';
+import { esc, modal, toast, field } from '../ui.js';
+import { SLOT_STEPS, LANGS, ROLES } from '../../contracts/index.js';
+
+export function pageSettings() {
+  const user = currentUser() || {};
+  const salon = currentSalon() || {};
+  const canEdit = ['owner', 'admin'].includes(user.role);
+  const isOwner = user.role === 'owner';
+  const dis = canEdit ? '' : 'disabled';
+
+  const el = document.createElement('div');
+  el.innerHTML = `
+    <h2>${esc(t('settings.title'))}</h2>
+
+    <div class="card">
+      <h3>${esc(t('settings.salon'))}</h3>
+      ${field(t('settings.salonName'), `<input id="sName" maxlength="120" value="${esc(salon.name || '')}" ${dis}>`)}
+      <div class="row">
+        ${field(t('common.phone'), `<input id="sPhone" maxlength="32" inputmode="tel" value="${esc(salon.phone || '')}" ${dis}>`)}
+        ${field(t('settings.slotStep'), `<select id="sStep" ${dis}>${SLOT_STEPS.map((s) => `<option value="${s}" ${s === salon.slotStepMin ? 'selected' : ''}>${s}</option>`).join('')}</select>`)}
+      </div>
+      ${field(t('settings.address'), `<input id="sAddr" maxlength="200" value="${esc(salon.address || '')}" ${dis}>`)}
+      <div class="row">
+        ${field(t('settings.tz'), `<input id="sTz" maxlength="64" value="${esc(salon.tz || 'Asia/Dushanbe')}" ${dis}>`)}
+        ${field(t('settings.lang'), `<select id="sLang" ${dis}>${LANGS.map((l) => `<option value="${l}" ${l === (salon.lang || 'ru') ? 'selected' : ''}>${esc(t('lang.' + l))}</option>`).join('')}</select>`)}
+      </div>
+      ${canEdit ? `<div class="row"><button class="primary" id="saveSalon">${esc(t('common.save'))}</button><span class="err" id="salonErr" hidden></span></div>` : ''}
+    </div>
+
+    ${canEdit ? `<div class="card">
+      <h3>${esc(t('settings.users'))}</h3>
+      <p class="muted">${esc(t('settings.usersHint'))}</p>
+      <ul class="items" id="users"></ul>
+      ${isOwner ? `<button class="ghost" id="addUser">+ ${esc(t('settings.newUser'))}</button>` : ''}
+    </div>` : ''}
+
+    <div class="card">
+      <h3>${esc(t('settings.server'))}</h3>
+      ${field(t('settings.server'), `<input id="apiBase" placeholder="${esc(apiBase())}" value="${esc(store.get('apiBase', ''))}">`, t('settings.serverHint'))}
+      <div class="row"><button class="ghost" id="ping">${esc(t('settings.check'))}</button><span class="muted" id="pingOut"></span></div>
+    </div>
+
+    <div class="card">
+      <h3>${esc(t('settings.account'))}</h3>
+      <p><b>${esc(user.name || '')}</b> · ${esc(t('role.' + user.role))} · ${esc(user.phone || '')}</p>
+      <div class="row"><button class="ghost danger" id="logout">${esc(t('settings.logout'))}</button></div>
+      <p class="muted">${esc(t('settings.version'))}: ${esc(String(/** @type {any} */ (self).APP_VERSION || ''))}</p>
+    </div>`;
+
+  const $ = (s) => /** @type {HTMLInputElement} */ (el.querySelector(s));
+
+  if (canEdit) {
+    $('#saveSalon').onclick = async () => {
+      const err = $('#salonErr');
+      err.hidden = true;
+      const r = await apiPatch('/api/salon', {
+        name: $('#sName').value.trim(), phone: $('#sPhone').value.trim(), address: $('#sAddr').value.trim(),
+        tz: $('#sTz').value.trim(), lang: $('#sLang').value, slotStepMin: Number($('#sStep').value),
+      });
+      if (!r.ok) { err.textContent = r.error || ''; err.hidden = false; return; }
+      store.set('salon', r.data);
+      store.set('lang', r.data.lang);
+      dispatchEvent(new Event('salon:changed'));
+      toast(t('common.saved'), 'ok');
+      // @ts-ignore
+      window.go('settings');
+    };
+    loadUsers();
+  }
+
+  async function loadUsers() {
+    const ul = $('#users');
+    const [u, s] = await Promise.all([apiGet('/api/users'), apiGet('/api/staff?all=1')]);
+    if (!u.ok) { ul.innerHTML = `<li class="err">${esc(u.error)}</li>`; return; }
+    const staffName = (id) => s.ok ? (s.data.find((x) => x.id === id)?.name || '') : '';
+    ul.innerHTML = '';
+    for (const x of u.data) {
+      const li = document.createElement('li');
+      if (!x.active) li.classList.add('done');
+      li.innerHTML = `
+        <span class="grow">
+          <span class="title">${esc(x.name)} <small class="muted">· ${esc(t('role.' + x.role))}${x.staffId ? ` · ${esc(staffName(x.staffId))}` : ''}${x.active ? '' : ` · ${esc(t('settings.disabled'))}`}</small></span>
+          <span class="muted">${esc(x.phone)}</span>
+        </span>
+        ${isOwner && x.id !== user.id ? `<label class="check"><input type="checkbox" ${x.active ? 'checked' : ''}> ${esc(t('common.active'))}</label>` : ''}`;
+      const cb = li.querySelector('input[type=checkbox]');
+      if (cb) /** @type {HTMLInputElement} */ (cb).onchange = async () => {
+        const r = await apiPatch(`/api/users/${x.id}`, { active: /** @type {HTMLInputElement} */ (cb).checked });
+        if (!r.ok) toast(r.error || '', 'err');
+        loadUsers();
+      };
+      ul.appendChild(li);
+    }
+    if (isOwner) $('#addUser').onclick = () => openNewUser(s.ok ? s.data : [], loadUsers);
+  }
+
+  $('#ping').onclick = async () => {
+    const out = $('#pingOut');
+    out.textContent = t('common.loading');
+    const r = await apiGet('/api/health');
+    out.textContent = r.ok ? `OK · ${r.data.db} · ${new Date(r.data.time).toLocaleTimeString('ru-RU')}` : (r.error || '');
+  };
+  $('#apiBase').onchange = () => store.set('apiBase', $('#apiBase').value.trim().replace(/\/$/, ''));
+
+  $('#logout').onclick = async () => {
+    await apiPost('/api/auth/logout', {});
+    clearSession();
+    dispatchEvent(new Event('auth:lost'));
+  };
+
+  return el;
+}
+
+function openNewUser(staff, onSaved) {
+  const body = document.createElement('div');
+  body.innerHTML = `
+    ${field(t('common.name'), '<input id="name" maxlength="120">')}
+    ${field(t('common.phone'), '<input id="phone" maxlength="32" inputmode="tel" placeholder="9xx xxx xxx">')}
+    ${field(t('login.password'), '<input id="pass" type="password" minlength="6" maxlength="128" autocomplete="new-password">')}
+    ${field(t('settings.role'), `<select id="role">${ROLES.filter((r) => r !== 'owner').map((r) => `<option value="${r}">${esc(t('role.' + r))}</option>`).join('')}</select>`)}
+    ${field(t('settings.linkStaff'), `<select id="staff"><option value="">${esc(t('settings.noLink'))}</option>${staff.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select>`)}
+    <p class="err" id="err" hidden></p>`;
+  const $ = (s) => /** @type {HTMLInputElement} */ (body.querySelector(s));
+
+  modal({
+    title: t('settings.newUser'), body,
+    actions: [
+      { label: t('common.cancel') },
+      { label: t('common.save'), cls: 'primary', onClick: async ({ close, button }) => {
+        button.disabled = true;
+        const r = await apiPost('/api/users', {
+          name: $('#name').value.trim(), phone: $('#phone').value.trim(), password: $('#pass').value,
+          role: $('#role').value, staffId: $('#staff').value || undefined,
+        });
+        button.disabled = false;
+        if (!r.ok) { $('#err').textContent = r.error || ''; $('#err').hidden = false; return; }
+        close();
+        toast(t('common.saved'), 'ok');
+        onSaved();
+      } },
+    ],
+  });
+}

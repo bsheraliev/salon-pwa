@@ -1,0 +1,16 @@
+{
+  "name": "salon-pwa",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Запись в салон красоты: журнал записей (PWA) + API (Node/Express, SQLite/PostgreSQL)",
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=server/.env server/src/server.js",
+    "start": "node server/src/server.js",
+    "test": "npm --prefix server test",
+    "check": "node scripts/check-syntax.js",
+    "bump": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/bump-sw.ps1",
+    "icons": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/make-icons.ps1"
+  },
+  "engines": { "node": ">=22.13" }
+}

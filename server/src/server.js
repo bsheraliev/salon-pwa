@@ -1,0 +1,67 @@
+// @ts-check
+/* Сборка приложения: API под /api, PWA — статикой из ../webapp. Роуты тонкие (routes/*),
+   данные — repo.js, правила времени — tz.js и slots.js. */
+
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+import { config } from './config.js';
+import * as db from './db.js';
+import * as repo from './repo.js';
+import { ok, fail, API_VERSION } from '../../contracts/index.js';
+import { authRouter } from './routes/auth.js';
+import { salonRouter } from './routes/salon.js';
+import { catalogRouter } from './routes/catalog.js';
+import { bookingRouter } from './routes/booking.js';
+
+export function createApp() {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '1mb' }));
+
+  // CORS вручную: одна политика, без лишней зависимости. Нужен, если PWA живёт на другом домене.
+  app.use('/api', (req, res, next) => {
+    res.set('Access-Control-Allow-Origin', config.corsOrigin);
+    res.set('Access-Control-Allow-Headers', 'content-type, authorization');
+    res.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
+    res.set('Cache-Control', 'no-store');
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
+    next();
+  });
+
+  app.get('/api/health', async (_req, res) => {
+    let dbOk = false;
+    try { await db.ping(); dbOk = true; } catch { /* health не должен падать из-за базы */ }
+    res.json(ok({ db: dbOk ? db.kind : `${db.kind} (недоступна)`, api: API_VERSION, time: new Date().toISOString() }));
+  });
+
+  app.use('/api/auth', authRouter);
+  app.use('/api', salonRouter);
+  app.use('/api', catalogRouter);
+  app.use('/api', bookingRouter);
+  app.use('/api', (_req, res) => res.status(404).json(fail('нет такого маршрута')));
+
+  // PWA. Оболочку кэширует service worker, поэтому с сервера — без долгого кэша.
+  app.use(express.static(config.webappDir, { etag: true, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
+  app.use('/contracts', express.static(path.resolve(config.webappDir, '..', 'contracts'),
+    { setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
+
+  // Ошибки: свои — с их статусом, чужие — 500 и в лог. Битый JSON от express.json — 400.
+  app.use((err, _req, res, _next) => {
+    const status = err.status || (err.type === 'entity.parse.failed' ? 400 : 500);
+    if (status >= 500) console.error('[api]', err);
+    res.status(status).json(fail(status >= 500 ? 'внутренняя ошибка сервера' : err.message));
+  });
+
+  return app;
+}
+
+// Запускаемся только при прямом вызове — при импорте из тестов слушать порт не нужно.
+const isMain = !!process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  await db.initSchema();
+  await repo.purgeSessions();
+  createApp().listen(config.port, () => {
+    console.log(`[api] http://localhost:${config.port} · БД: ${db.kind} · PWA: ${config.webappDir}`);
+  });
+}

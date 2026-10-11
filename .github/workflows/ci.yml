@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24          # node:sqlite без флага — с 22.13 / 23.4
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Установка зависимостей
+        run: npm --prefix server ci
+
+      - name: Синтаксис всех JS-файлов (оболочка, контракты, сервер)
+        run: npm run check
+
+      - name: Тесты API (SQLite)
+        run: npm --prefix server test
+
+      # Дисциплина: правил оболочку — подними версию в webapp/js/version.js (npm run bump).
+      - name: Проверка версии оболочки
+        if: github.event_name == 'pull_request'
+        run: |
+          CHANGED=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
+          SHELL_TOUCHED=$(echo "$CHANGED" | grep -E '^(webapp/|contracts/)' | grep -v '^webapp/js/version.js$' || true)
+          if [ -n "$SHELL_TOUCHED" ] && ! echo "$CHANGED" | grep -q '^webapp/js/version.js$'; then
+            echo "Изменены файлы оболочки, но версия не поднята — npm run bump:"
+            echo "$SHELL_TOUCHED"
+            exit 1
+          fi

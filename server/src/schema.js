@@ -1,0 +1,126 @@
+// @ts-check
+/* Схема БД и миграции. SQL общий для SQLite и PostgreSQL — поэтому только простые типы:
+   TEXT, INTEGER. Время — TEXT в ISO 8601 UTC («2026-10-12T04:00:00.000Z»): строки одной
+   длины сравниваются как даты в обоих движках. Флаги — INTEGER 0/1.
+
+   Новая версия = новый элемент массива. Применённые версии не редактировать — только добавлять. */
+
+export const MIGRATIONS = [
+  {
+    version: 1,
+    statements: [
+      `CREATE TABLE IF NOT EXISTS salons (
+         id            TEXT PRIMARY KEY,
+         name          TEXT NOT NULL,
+         tz            TEXT NOT NULL DEFAULT 'Asia/Dushanbe',
+         phone         TEXT NOT NULL DEFAULT '',
+         address       TEXT NOT NULL DEFAULT '',
+         lang          TEXT NOT NULL DEFAULT 'ru',
+         slot_step_min INTEGER NOT NULL DEFAULT 15,
+         created_at    TEXT NOT NULL
+       )`,
+      `CREATE TABLE IF NOT EXISTS users (
+         id            TEXT PRIMARY KEY,
+         salon_id      TEXT NOT NULL REFERENCES salons(id),
+         name          TEXT NOT NULL,
+         phone         TEXT NOT NULL,
+         password_hash TEXT NOT NULL,
+         role          TEXT NOT NULL,
+         staff_id      TEXT,
+         active        INTEGER NOT NULL DEFAULT 1,
+         created_at    TEXT NOT NULL
+       )`,
+      // Телефон — логин, поэтому уникален во всей базе, а не внутри салона.
+      `CREATE UNIQUE INDEX IF NOT EXISTS users_phone ON users(phone)`,
+      `CREATE TABLE IF NOT EXISTS sessions (
+         token_hash TEXT PRIMARY KEY,
+         user_id    TEXT NOT NULL REFERENCES users(id),
+         created_at TEXT NOT NULL,
+         expires_at TEXT NOT NULL
+       )`,
+      `CREATE TABLE IF NOT EXISTS staff (
+         id         TEXT PRIMARY KEY,
+         salon_id   TEXT NOT NULL REFERENCES salons(id),
+         name       TEXT NOT NULL,
+         phone      TEXT NOT NULL DEFAULT '',
+         color      TEXT NOT NULL DEFAULT '',
+         active     INTEGER NOT NULL DEFAULT 1,
+         sort       INTEGER NOT NULL DEFAULT 0,
+         created_at TEXT NOT NULL
+       )`,
+      `CREATE INDEX IF NOT EXISTS staff_salon ON staff(salon_id)`,
+      // Недельный график: минуты от полуночи по времени салона. Нет строки — выходной.
+      `CREATE TABLE IF NOT EXISTS staff_schedule (
+         staff_id  TEXT NOT NULL REFERENCES staff(id),
+         weekday   INTEGER NOT NULL,
+         start_min INTEGER NOT NULL,
+         end_min   INTEGER NOT NULL,
+         PRIMARY KEY (staff_id, weekday)
+       )`,
+      `CREATE TABLE IF NOT EXISTS staff_day_off (
+         staff_id TEXT NOT NULL REFERENCES staff(id),
+         day      TEXT NOT NULL,
+         reason   TEXT NOT NULL DEFAULT '',
+         PRIMARY KEY (staff_id, day)
+       )`,
+      `CREATE TABLE IF NOT EXISTS services (
+         id           TEXT PRIMARY KEY,
+         salon_id     TEXT NOT NULL REFERENCES salons(id),
+         name         TEXT NOT NULL,
+         duration_min INTEGER NOT NULL,
+         price        INTEGER NOT NULL DEFAULT 0,
+         active       INTEGER NOT NULL DEFAULT 1,
+         sort         INTEGER NOT NULL DEFAULT 0,
+         created_at   TEXT NOT NULL
+       )`,
+      `CREATE INDEX IF NOT EXISTS services_salon ON services(salon_id)`,
+      // search — имя и телефон в нижнем регистре для поиска: LOWER() в SQLite не знает кириллицу.
+      `CREATE TABLE IF NOT EXISTS clients (
+         id         TEXT PRIMARY KEY,
+         salon_id   TEXT NOT NULL REFERENCES salons(id),
+         name       TEXT NOT NULL,
+         phone      TEXT NOT NULL DEFAULT '',
+         note       TEXT NOT NULL DEFAULT '',
+         search     TEXT NOT NULL DEFAULT '',
+         created_at TEXT NOT NULL
+       )`,
+      `CREATE INDEX IF NOT EXISTS clients_salon_phone ON clients(salon_id, phone)`,
+      `CREATE TABLE IF NOT EXISTS appointments (
+         id         TEXT PRIMARY KEY,
+         salon_id   TEXT NOT NULL REFERENCES salons(id),
+         staff_id   TEXT NOT NULL REFERENCES staff(id),
+         service_id TEXT NOT NULL REFERENCES services(id),
+         client_id  TEXT NOT NULL REFERENCES clients(id),
+         starts_at  TEXT NOT NULL,
+         ends_at    TEXT NOT NULL,
+         status     TEXT NOT NULL DEFAULT 'booked',
+         price      INTEGER NOT NULL DEFAULT 0,
+         note       TEXT NOT NULL DEFAULT '',
+         source     TEXT NOT NULL DEFAULT 'app',
+         created_by TEXT,
+         created_at TEXT NOT NULL,
+         updated_at TEXT NOT NULL
+       )`,
+      `CREATE INDEX IF NOT EXISTS appts_staff_time ON appointments(staff_id, starts_at)`,
+      `CREATE INDEX IF NOT EXISTS appts_salon_time ON appointments(salon_id, starts_at)`,
+      // Страховка от двойной записи на уровне базы: у мастера не может быть двух живых
+      // записей с одним началом. Пересечения по длительности ловит транзакция в repo.js.
+      `CREATE UNIQUE INDEX IF NOT EXISTS appts_no_double
+         ON appointments(staff_id, starts_at) WHERE status <> 'cancelled'`,
+    ],
+  },
+];
+
+/** Применяет недостающие версии. Вызывается при старте сервера и в тестах. */
+export async function migrate(db) {
+  await db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
+                   version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)`);
+  const done = new Set((await db.all('SELECT version FROM schema_migrations')).map((r) => Number(r.version)));
+  for (const m of MIGRATIONS) {
+    if (done.has(m.version)) continue;
+    for (const sql of m.statements) await db.exec(sql);
+    await db.run('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)',
+      [m.version, new Date().toISOString()]);
+    console.log(`[db] миграция ${m.version} применена`);
+  }
+}

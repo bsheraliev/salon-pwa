@@ -1,0 +1,80 @@
+// @ts-check
+/* Экран входа и регистрации нового салона. Пароль нигде не сохраняется — только токен. */
+
+import { t } from '../i18n.js';
+import { apiPost, saveSession } from '../api.js';
+import { esc, field } from '../ui.js';
+import { validate } from '../../contracts/index.js';
+
+/** @param {{onDone: () => void}} p */
+export function pageLogin({ onDone }) {
+  const el = document.createElement('div');
+  el.className = 'auth-wrap';
+  el.innerHTML = `
+    <div class="card auth-card">
+      <h2>${esc(t('app.name'))}</h2>
+      <div class="tabs">
+        <button class="tab active" data-tab="login">${esc(t('login.title'))}</button>
+        <button class="tab" data-tab="register">${esc(t('login.register'))}</button>
+      </div>
+
+      <form id="fLogin" autocomplete="on">
+        ${field(t('login.phone'), '<input id="lPhone" inputmode="tel" autocomplete="username" placeholder="9xx xxx xxx" required>', t('login.hint'))}
+        ${field(t('login.password'), '<input id="lPass" type="password" autocomplete="current-password" required>')}
+        <button class="primary wide" type="submit">${esc(t('login.submit'))}</button>
+      </form>
+
+      <form id="fReg" hidden autocomplete="on">
+        ${field(t('login.salonName'), '<input id="rSalon" maxlength="120" required>')}
+        ${field(t('login.yourName'), '<input id="rName" maxlength="120" autocomplete="name" required>')}
+        ${field(t('login.phone'), '<input id="rPhone" inputmode="tel" autocomplete="username" placeholder="9xx xxx xxx" required>', t('login.hint'))}
+        ${field(t('login.password'), '<input id="rPass" type="password" autocomplete="new-password" minlength="6" required>')}
+        <p class="muted">${esc(t('login.regHint'))}</p>
+        <button class="primary wide" type="submit">${esc(t('login.create'))}</button>
+      </form>
+
+      <p class="err" id="err" hidden></p>
+    </div>`;
+
+  const $ = (s) => /** @type {HTMLInputElement} */ (el.querySelector(s));
+  const err = $('#err');
+  const showErr = (m) => { err.textContent = m; err.hidden = false; };
+
+  el.querySelectorAll('.tab').forEach((b) => {
+    /** @type {HTMLElement} */ (b).onclick = () => {
+      el.querySelectorAll('.tab').forEach((x) => x.classList.remove('active'));
+      b.classList.add('active');
+      const reg = /** @type {HTMLElement} */ (b).dataset.tab === 'register';
+      $('#fLogin').hidden = reg;
+      $('#fReg').hidden = !reg;
+      err.hidden = true;
+    };
+  });
+
+  async function submit(path, schema, body, form) {
+    err.hidden = true;
+    const problems = validate(schema, body);          // тот же контракт, что и на сервере
+    if (problems.length) return showErr(problems.join('; '));
+    const btn = /** @type {HTMLButtonElement} */ (form.querySelector('button[type=submit]'));
+    btn.disabled = true;
+    const r = await apiPost(path, body);
+    btn.disabled = false;
+    if (!r.ok) return showErr(r.error || t('common.error'));
+    saveSession(r.data);
+    onDone();
+  }
+
+  $('#fLogin').onsubmit = (e) => {
+    e.preventDefault();
+    submit('/api/auth/login', 'login', { phone: $('#lPhone').value.trim(), password: $('#lPass').value }, $('#fLogin'));
+  };
+  $('#fReg').onsubmit = (e) => {
+    e.preventDefault();
+    submit('/api/auth/register', 'register', {
+      salonName: $('#rSalon').value.trim(), name: $('#rName').value.trim(),
+      phone: $('#rPhone').value.trim(), password: $('#rPass').value,
+    }, $('#fReg'));
+  };
+
+  return el;
+}
