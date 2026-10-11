@@ -84,6 +84,18 @@ describe('регистрация и вход', () => {
     expect(body.data.salon.id).toBe(reg.salon.id);
   });
 
+  it('пять неверных паролей подряд — блокировка, даже верный пароль даёт 429', async () => {
+    const victim = await registerSalon(api);
+    for (let i = 0; i < 5; i++) {
+      expect((await api('POST', '/api/auth/login', { phone: victim.phone, password: 'wrong-' + i })).status).toBe(401);
+    }
+    const blocked = await api('POST', '/api/auth/login', { phone: victim.phone, password: victim.password });
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.error).toContain('подождите');
+    // другой телефон с той же машины входит как обычно
+    expect((await api('POST', '/api/auth/login', { phone: reg.phone, password: reg.password })).status).toBe(200);
+  });
+
   it('выход отзывает токен', async () => {
     const login = (await api('POST', '/api/auth/login', { phone: reg.phone, password: reg.password })).body.data;
     expect((await api('POST', '/api/auth/logout', {}, login.token)).status).toBe(200);

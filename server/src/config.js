@@ -17,6 +17,10 @@ export const config = {
 
   sessionDays: Number(process.env.SESSION_DAYS) || 30,
 
+  // Защита входа от перебора: столько неудач подряд по одному телефону — и блокировка на 15 минут.
+  loginMaxAttempts: Number(process.env.LOGIN_MAX_ATTEMPTS) || 5,
+  loginBlockMin: Number(process.env.LOGIN_BLOCK_MIN) || 15,
+
   // Папка PWA, которую сервер отдаёт как статику (один сервис на Render = и API, и приложение).
   webappDir: path.resolve(serverDir, '..', 'webapp'),
 };

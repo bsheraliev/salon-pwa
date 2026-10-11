@@ -1,7 +1,7 @@
 // @ts-check
-/* Журнал дня: колонки мастеров, сетка времени, записи. Клик по свободному месту — новая
-   запись на это время; клик по записи — карточка со статусами и переносом.
-   Все минуты приходят с сервера уже в зоне салона — здесь ничего не пересчитываем. */
+/* Журнал: день (колонки мастеров) и неделя (семь дней, внутри дня — колонка на мастера).
+   Клик по свободному месту — новая запись на это время; клик по записи — карточка со статусами
+   и переносом. Все минуты приходят с сервера уже в зоне салона — здесь ничего не пересчитываем. */
 
 import { t } from '../i18n.js';
 import { apiGet, apiPost, apiPatch } from '../api.js';
@@ -10,6 +10,14 @@ import { esc, modal, toast, field, fmtMin, fmtDayLong, fmtTime, dayOf, fmtMoney,
 const PX = 1;                 // пикселей на минуту: час = 60px
 const FALLBACK_COLOR = '#64748b';
 let day = todayStr();         // при возврате в журнал открываем тот же день
+/** @type {'day'|'week'} */
+let view = 'day';
+let weekStaff = '';           // '' — все мастера
+
+/** День недели даты «ГГГГ-ММ-ДД», как Date.getDay(). */
+const weekdayOf = (d) => { const [y, m, dd] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd)).getUTCDay(); };
+/** Понедельник недели, в которую входит дата. */
+const mondayOf = (d) => addDays(d, -((weekdayOf(d) + 6) % 7));
 
 export function pageJournal() {
   const el = document.createElement('div');
@@ -19,6 +27,11 @@ export function pageJournal() {
       <input type="date" id="day" class="day-input" aria-label="${esc(t('appt.date'))}">
       <button class="ghost icon" id="next" aria-label="→">›</button>
       <button class="ghost" id="today">${esc(t('journal.today'))}</button>
+      <div class="seg" id="seg">
+        <button data-view="day">${esc(t('journal.day'))}</button>
+        <button data-view="week">${esc(t('journal.week'))}</button>
+      </div>
+      <select id="wStaff" class="w-staff" hidden></select>
       <span class="grow"></span>
       <button class="primary" id="add">+ ${esc(t('journal.new'))}</button>
     </div>
@@ -28,37 +41,82 @@ export function pageJournal() {
   const $ = (s) => /** @type {HTMLElement} */ (el.querySelector(s));
   const grid = $('#grid');
   const dayInput = /** @type {HTMLInputElement} */ ($('#day'));
-  /** @type {any} */
-  let data = null;
+  const wStaff = /** @type {HTMLSelectElement} */ ($('#wStaff'));
 
-  async function load() {
+  function paintToolbar() {
+    el.querySelectorAll('#seg button').forEach((b) =>
+      b.classList.toggle('on', /** @type {HTMLElement} */ (b).dataset.view === view));
+    wStaff.hidden = view !== 'week';
     dayInput.value = day;
+  }
+
+  const load = () => (view === 'day' ? loadDay() : loadWeek());
+
+  // ───────── День
+
+  async function loadDay() {
+    paintToolbar();
     $('#dayTitle').textContent = fmtDayLong(day);
     const r = await apiGet(`/api/appointments?date=${day}`);
     if (!r.ok) { grid.innerHTML = `<p class="err">${esc(r.error)}</p>`; return; }
-    data = r.data;
-    paint();
+    paintDay(r.data);
   }
 
-  function paint() {
-    const staff = data.staff;
-    if (!staff.length) {
-      grid.innerHTML = `<div class="card"><p>${esc(t('journal.noStaff'))}</p>
-        <div class="row"><button class="ghost" onclick="go('staff')">${esc(t('nav.staff'))}</button>
-        <button class="ghost" onclick="go('services')">${esc(t('nav.services'))}</button></div></div>`;
-      return;
-    }
-    // Границы сетки: от самого раннего начала смены до самого позднего конца, с запасом под записи.
+  /** Границы сетки: от самого раннего начала смены до самого позднего конца, с запасом под записи. */
+  function bounds(windows, appts) {
     let start = 9 * 60, end = 20 * 60;
-    const works = staff.map((s) => s.work).filter(Boolean);
-    if (works.length) {
-      start = Math.min(...works.map((w) => w.startMin));
-      end = Math.max(...works.map((w) => w.endMin));
+    if (windows.length) {
+      start = Math.min(...windows.map((w) => w.startMin));
+      end = Math.max(...windows.map((w) => w.endMin));
     }
-    for (const a of data.appointments) { start = Math.min(start, a.startMin); end = Math.max(end, a.endMin); }
+    for (const a of appts) { start = Math.min(start, a.startMin); end = Math.max(end, a.endMin); }
     start = Math.floor(start / 60) * 60;
     end = Math.min(1440, Math.ceil(end / 60) * 60);
-    const H = (end - start) * PX;
+    return { start, end, H: (end - start) * PX };
+  }
+
+  const hoursHtml = (start, end) => {
+    let s = '';
+    for (let m = start; m < end; m += 60) s += `<div class="j-hour" style="top:${(m - start) * PX}px">${fmtMin(m)}</div>`;
+    return s;
+  };
+
+  const offHtml = (work, start, end, H) => work
+    ? `<div class="j-off" style="top:0;height:${(work.startMin - start) * PX}px"></div>
+       <div class="j-off" style="top:${(work.endMin - start) * PX}px;height:${(end - work.endMin) * PX}px"></div>`
+    : `<div class="j-off" style="top:0;height:${H}px"></div>`;
+
+  const apptHtml = (a, color, start, second) => `
+    <div class="j-appt st-${esc(a.status)}" data-id="${esc(a.id)}" title="${esc(a.clientName)} · ${esc(a.serviceName)} · ${esc(a.staffName)}"
+         style="top:${(a.startMin - start) * PX}px;height:${Math.max(20, (a.endMin - a.startMin) * PX - 2)}px;--c:${esc(color || FALLBACK_COLOR)}">
+      <b>${fmtMin(a.startMin)} ${esc(a.clientName)}</b><span>${esc(second)}</span>
+    </div>`;
+
+  function emptyState() {
+    grid.innerHTML = `<div class="card"><p>${esc(t('journal.noStaff'))}</p>
+      <div class="row"><button class="ghost" onclick="go('staff')">${esc(t('nav.staff'))}</button>
+      <button class="ghost" onclick="go('services')">${esc(t('nav.services'))}</button></div></div>`;
+  }
+
+  /** Клики по колонкам: запись — карточка, пустое место — новая запись на это время. */
+  function bindColumns(start, step) {
+    grid.querySelectorAll('.j-col').forEach((col) => {
+      /** @type {HTMLElement} */ (col).onclick = (e) => {
+        const target = /** @type {HTMLElement} */ (e.target);
+        const appt = target.closest('.j-appt');
+        if (appt) return openDetails(/** @type {HTMLElement} */ (appt).dataset.id, load);
+        const ds = /** @type {HTMLElement} */ (col).dataset;
+        const y = e.clientY - col.getBoundingClientRect().top;
+        const min = start + Math.floor(y / PX / step) * step;
+        openNew({ day: ds.day || day, staffId: ds.staff, startMin: min }, load);
+      };
+    });
+  }
+
+  function paintDay(data) {
+    const staff = data.staff;
+    if (!staff.length) return emptyState();
+    const { start, end, H } = bounds(staff.map((s) => s.work).filter(Boolean), data.appointments);
 
     const head = `<div class="j-head"><div class="j-corner"></div>${staff.map((s) => `
       <div class="j-staff" style="--c:${esc(s.color || FALLBACK_COLOR)}">
@@ -66,45 +124,75 @@ export function pageJournal() {
         ${s.work ? `<small>${fmtMin(s.work.startMin)}–${fmtMin(s.work.endMin)}</small>` : `<small>${esc(t('journal.dayOff'))}</small>`}
       </div>`).join('')}</div>`;
 
-    let hours = '';
-    for (let m = start; m < end; m += 60) hours += `<div class="j-hour" style="top:${(m - start) * PX}px">${fmtMin(m)}</div>`;
-
-    const cols = staff.map((s) => {
-      const off = s.work
-        ? `<div class="j-off" style="top:0;height:${(s.work.startMin - start) * PX}px"></div>
-           <div class="j-off" style="top:${(s.work.endMin - start) * PX}px;height:${(end - s.work.endMin) * PX}px"></div>`
-        : `<div class="j-off" style="top:0;height:${H}px"></div>`;
-      const appts = data.appointments.filter((a) => a.staffId === s.id).map((a) => `
-        <div class="j-appt st-${a.status}" data-id="${esc(a.id)}" title="${esc(a.clientName)} · ${esc(a.serviceName)}"
-             style="top:${(a.startMin - start) * PX}px;height:${Math.max(20, (a.endMin - a.startMin) * PX - 2)}px;--c:${esc(s.color || FALLBACK_COLOR)}">
-          <b>${fmtMin(a.startMin)} ${esc(a.clientName)}</b><span>${esc(a.serviceName)}</span>
-        </div>`).join('');
-      return `<div class="j-col" data-staff="${esc(s.id)}" data-work="${s.work ? 1 : 0}" style="height:${H}px">${off}${appts}</div>`;
-    }).join('');
+    const cols = staff.map((s) => `<div class="j-col" data-staff="${esc(s.id)}" style="height:${H}px">
+        ${offHtml(s.work, start, end, H)}
+        ${data.appointments.filter((a) => a.staffId === s.id).map((a) => apptHtml(a, s.color, start, a.serviceName)).join('')}
+      </div>`).join('');
 
     grid.innerHTML = `<p class="hint">${esc(t('journal.hint'))}</p>
       <div class="journal" style="--cols:${staff.length}">${head}
-        <div class="j-body" style="height:${H}px;--h:${60 * PX}px"><div class="j-times">${hours}</div>${cols}</div>
+        <div class="j-body" style="height:${H}px;--h:${60 * PX}px"><div class="j-times">${hoursHtml(start, end)}</div>${cols}</div>
       </div>`;
+    bindColumns(start, data.slotStepMin || 15);
+  }
 
-    grid.querySelectorAll('.j-col').forEach((col) => {
-      /** @type {HTMLElement} */ (col).onclick = (e) => {
-        const target = /** @type {HTMLElement} */ (e.target);
-        const appt = target.closest('.j-appt');
-        if (appt) return openDetails(/** @type {HTMLElement} */ (appt).dataset.id, load);
-        const step = data.slotStepMin || 15;
-        const y = e.clientY - col.getBoundingClientRect().top;
-        const min = start + Math.floor(y / PX / step) * step;
-        openNew({ day, staffId: /** @type {HTMLElement} */ (col).dataset.staff, startMin: min }, load);
-      };
+  // ───────── Неделя
+
+  async function loadWeek() {
+    paintToolbar();
+    const start = mondayOf(day);
+    const r = await apiGet(`/api/journal/week?start=${start}${weekStaff ? `&staffId=${weekStaff}` : ''}`);
+    if (!r.ok) { grid.innerHTML = `<p class="err">${esc(r.error)}</p>`; return; }
+    $('#dayTitle').textContent = `${fmtDayLong(start)} — ${fmtDayLong(r.data.end)}`;
+    // Список мастеров в фильтре; выбранного сохраняем.
+    const opts = [`<option value="">${esc(t('journal.allStaff'))}</option>`]
+      .concat(r.data.staff.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`));
+    wStaff.innerHTML = opts.join('');
+    wStaff.value = r.data.staff.some((s) => s.id === weekStaff) ? weekStaff : '';
+    paintWeek(r.data);
+  }
+
+  function paintWeek(data) {
+    const staff = weekStaff ? data.staff.filter((s) => s.id === weekStaff) : data.staff;
+    if (!staff.length) return emptyState();
+    const windows = data.days.flatMap((d) => staff.map((s) => d.work[s.id]).filter(Boolean));
+    const { start, end, H } = bounds(windows, data.appointments);
+    const today = todayStr();
+
+    const head = `<div class="w-head"><div class="j-corner"></div>${data.days.map((d) => `
+      <div class="w-day-h${d.date === today ? ' today' : ''}" data-day="${esc(d.date)}">
+        ${esc(t('wd.' + weekdayOf(d.date)))} ${Number(d.date.slice(8))}</div>`).join('')}</div>`;
+
+    const days = data.days.map((d) => `<div class="w-day">${staff.map((s) => `
+      <div class="j-col w-sub" data-day="${esc(d.date)}" data-staff="${esc(s.id)}" style="height:${H}px">
+        ${offHtml(d.work[s.id], start, end, H)}
+        ${data.appointments.filter((a) => a.day === d.date && a.staffId === s.id)
+          .map((a) => apptHtml(a, s.color, start, staff.length > 1 ? a.staffName : a.serviceName)).join('')}
+      </div>`).join('')}</div>`).join('');
+
+    grid.innerHTML = `<p class="hint">${esc(t('journal.hint'))}</p>
+      <div class="journal week" style="--subs:${staff.length}">${head}
+        <div class="w-body" style="height:${H}px;--h:${60 * PX}px"><div class="j-times">${hoursHtml(start, end)}</div>${days}</div>
+      </div>`;
+    bindColumns(start, data.slotStepMin || 15);
+    // Клик по заголовку дня — открыть этот день.
+    grid.querySelectorAll('.w-day-h').forEach((h) => {
+      /** @type {HTMLElement} */ (h).onclick = () => { day = /** @type {HTMLElement} */ (h).dataset.day || day; view = 'day'; load(); };
     });
   }
 
-  $('#prev').onclick = () => { day = addDays(day, -1); load(); };
-  $('#next').onclick = () => { day = addDays(day, 1); load(); };
+  // ───────── Управление
+
+  const step = () => (view === 'day' ? 1 : 7);
+  $('#prev').onclick = () => { day = addDays(day, -step()); load(); };
+  $('#next').onclick = () => { day = addDays(day, step()); load(); };
   $('#today').onclick = () => { day = todayStr(); load(); };
   dayInput.onchange = () => { if (dayInput.value) { day = dayInput.value; load(); } };
-  $('#add').onclick = () => openNew({ day }, load);
+  el.querySelectorAll('#seg button').forEach((b) => {
+    /** @type {HTMLElement} */ (b).onclick = () => { view = /** @type {any} */ (/** @type {HTMLElement} */ (b).dataset.view); load(); };
+  });
+  wStaff.onchange = () => { weekStaff = wStaff.value; load(); };
+  $('#add').onclick = () => openNew({ day, staffId: weekStaff || undefined }, load);
 
   load();
   return el;
@@ -112,7 +200,7 @@ export function pageJournal() {
 
 /**
  * Окно новой записи: услуга → мастер → дата → свободное время → клиент.
- * @param {{day:string, staffId?:string, startMin?:number}} preset
+ * @param {{day:string, staffId?:string, startMin?:number, clientName?:string, clientPhone?:string}} preset
  * @param {(newDay?:string) => void} onSaved
  */
 export async function openNew(preset, onSaved) {
@@ -128,8 +216,8 @@ export async function openNew(preset, onSaved) {
       `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select>`)}
     ${field(t('appt.date'), `<input type="date" id="dt" value="${esc(preset.day)}">`)}
     <div class="field"><span>${esc(t('appt.time'))}</span><div id="slots" class="slots"><p class="muted">${esc(t('common.loading'))}</p></div></div>
-    ${field(t('appt.clientName'), '<input id="cn" maxlength="120" autocomplete="off">')}
-    ${field(t('appt.clientPhone'), '<input id="cp" maxlength="32" inputmode="tel" placeholder="9xx xxx xxx">')}
+    ${field(t('appt.clientName'), `<input id="cn" maxlength="120" autocomplete="off" value="${esc(preset.clientName || '')}">`)}
+    ${field(t('appt.clientPhone'), `<input id="cp" maxlength="32" inputmode="tel" placeholder="9xx xxx xxx" value="${esc(preset.clientPhone || '')}">`)}
     ${field(t('common.note'), '<input id="note" maxlength="500">')}
     <p class="err" id="err" hidden></p>`;
 

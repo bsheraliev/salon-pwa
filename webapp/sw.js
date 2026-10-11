@@ -18,6 +18,7 @@ const SHELL = [
   'js/ui.js',
   'js/pages/login.js',
   'js/pages/journal.js',
+  'js/pages/clients.js',
   'js/pages/staff.js',
   'js/pages/services.js',
   'js/pages/settings.js',

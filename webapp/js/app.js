@@ -7,6 +7,7 @@ import { t, setLang } from './i18n.js';
 import { apiGet, currentUser, currentSalon, clearSession } from './api.js';
 import { pageLogin } from './pages/login.js';
 import { pageJournal } from './pages/journal.js';
+import { pageClients } from './pages/clients.js';
 import { pageStaff } from './pages/staff.js';
 import { pageServices } from './pages/services.js';
 import { pageSettings } from './pages/settings.js';
@@ -14,6 +15,7 @@ import { pageSettings } from './pages/settings.js';
 /** Порядок в меню = порядок здесь. roles — кому пункт виден. */
 export const ROUTES = [
   { id: 'journal',  title: 'nav.journal',  roles: ['owner', 'admin', 'master'] },
+  { id: 'clients',  title: 'nav.clients',  roles: ['owner', 'admin', 'master'] },
   { id: 'staff',    title: 'nav.staff',    roles: ['owner', 'admin'] },
   { id: 'services', title: 'nav.services', roles: ['owner', 'admin'] },
   { id: 'settings', title: 'nav.settings', roles: ['owner', 'admin', 'master'] },
@@ -22,6 +24,7 @@ export const ROUTES = [
 /** Отрисовщики страниц. Каждый возвращает DOM-узел. */
 const PAGES = {
   journal: pageJournal,
+  clients: pageClients,
   staff: pageStaff,
   services: pageServices,
   settings: pageSettings,

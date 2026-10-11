@@ -4,7 +4,7 @@
 
 const RU = {
   'app.name': 'Запись в салон',
-  'nav.journal': 'Журнал', 'nav.staff': 'Мастера', 'nav.services': 'Услуги', 'nav.settings': 'Настройки',
+  'nav.journal': 'Журнал', 'nav.clients': 'Клиенты', 'nav.staff': 'Мастера', 'nav.services': 'Услуги', 'nav.settings': 'Настройки',
   'net.online': 'сеть есть', 'net.offline': 'офлайн',
   'api.timeout': 'сервер не ответил', 'api.offline': 'нет связи с сервером',
 
@@ -20,6 +20,12 @@ const RU = {
   'login.regHint': 'Вы станете владельцем салона и сможете добавить администраторов и мастеров.',
 
   'journal.today': 'Сегодня', 'journal.new': 'Запись', 'journal.dayOff': 'выходной', 'journal.noSchedule': 'нет графика',
+  'journal.day': 'День', 'journal.week': 'Неделя', 'journal.allStaff': 'Все мастера',
+
+  'clients.title': 'Клиенты', 'clients.search': 'Имя или телефон', 'clients.new': 'Новый клиент', 'clients.edit': 'Клиент',
+  'clients.visits': 'визитов', 'clients.lastVisit': 'последний', 'clients.history': 'История визитов',
+  'clients.noVisits': 'Визитов пока не было.', 'clients.book': 'Записать', 'clients.notFound': 'Никого не нашли.',
+  'clients.empty': 'Клиенты появляются здесь сами после первой записи. Можно добавить и вручную.',
   'journal.noStaff': 'Добавьте мастеров и услуги — журнал появится здесь.',
   'journal.hint': 'Нажмите на свободное место в колонке мастера, чтобы записать клиента.',
 
