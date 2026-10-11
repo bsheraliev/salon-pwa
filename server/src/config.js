@@ -26,6 +26,11 @@ export const config = {
   // Рассылки: не чаще одного сообщения клиенту за столько дней (напоминания о записи не в счёт).
   mailingGapDays: Number(process.env.MAILING_GAP_DAYS) || 7,
 
+  // Тарифы: бесплатный — столько активных мастеров и без рассылок.
+  freeMaxStaff: Number(process.env.FREE_MAX_STAFF) || 1,
+  // Токен владельца сервиса для /api/admin (список салонов, смена тарифа). Пусто — раздел выключен.
+  adminToken: process.env.ADMIN_TOKEN || '',
+
   // Папка PWA, которую сервер отдаёт как статику (один сервис на Render = и API, и приложение).
   webappDir: path.resolve(serverDir, '..', 'webapp'),
 

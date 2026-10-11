@@ -168,6 +168,13 @@ export const MIGRATIONS = [
       `CREATE INDEX IF NOT EXISTS mailing_items_m ON mailing_items(mailing_id, status)`,
     ],
   },
+  {
+    // S6: тариф салона. free — один мастер, без рассылок; pro — без ограничений.
+    version: 4,
+    statements: [
+      `ALTER TABLE salons ADD COLUMN plan TEXT NOT NULL DEFAULT 'free'`,
+    ],
+  },
 ];
 
 /** Применяет недостающие версии. Вызывается при старте сервера и в тестах. */

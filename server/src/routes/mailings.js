@@ -30,6 +30,7 @@ mailingsRouter.post('/mailings/preview', wrap(async (req, res) => {
 mailingsRouter.post('/mailings', wrap(async (req, res) => {
   const problems = validate('mailing', req.body || {});
   if (problems.length) throw httpError(400, problems.join('; '));
+  if ((await repo.getSalon(req.user.salonId)).plan === 'free') throw httpError(402, 'рассылки доступны на тарифе Про');
   const { segment, error } = normalizeSegment(req.body.segment);
   if (error) throw httpError(400, error);
   if (segment.type === 'service' && !(await repo.getService(req.user.salonId, segment.serviceId))) throw httpError(404, 'услуга не найдена');

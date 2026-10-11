@@ -5,6 +5,7 @@
 
 import * as repo from './repo.js';
 import * as tg from './telegram.js';
+import { config } from './config.js';
 import { freeSlotsFor, addMin } from './booking.js';
 import { normPhone } from '../../contracts/index.js';
 import { todayIn, addDays, weekdayOf, utcToLocal } from './tz.js';
@@ -26,7 +27,7 @@ const T = {
   confirmTitle: 'Проверьте запись:', confirm: 'Подтвердить', cancelFlow: 'Отмена',
   taken: 'Это время только что заняли. Выберите другое.',
   booked: 'Вы записаны!', cancelled: 'Запись отменена.', notYours: 'Эта запись не ваша.',
-  consent: 'Напоминания о записи придут сюда. Салон может присылать и новости; отписаться от них — /stop.',
+  consent: 'Напоминания о записи придут сюда. Салон может присылать и новости; отписаться от них — /stop. Как хранятся данные — /policy.',
   stopped: 'Новости салона вам больше не приходят. Напоминания о ваших записях остаются. Вернуть новости — /resume.',
   resumed: 'Новости салона снова будут приходить.',
   noAppts: 'Ближайших записей нет.', cancelBtn: 'Отменить', moveBtn: 'Перенести',
@@ -66,6 +67,10 @@ async function onMessage(msg, now) {
   // Согласие на рассылки: действует на все салоны, где клиент записывался через этот аккаунт.
   if (/^\/stop\b/.test(text)) { await repo.setMarketingByTg(userId, false); return tg.sendMessage(chatId, T.stopped); }
   if (/^\/resume\b/.test(text)) { await repo.setMarketingByTg(userId, true); return tg.sendMessage(chatId, T.resumed); }
+  if (/^\/policy\b/.test(text)) {
+    const url = config.publicUrl ? `${config.publicUrl.replace(/\/$/, '')}/policy.html` : '';
+    return tg.sendMessage(chatId, url ? `Политика обработки данных: ${url}` : 'Политика обработки данных — в приложении салона (страница policy.html).');
+  }
 
   const s = await repo.getBotSession(chatId);
   if (!s) return tg.sendMessage(chatId, T.needLink);

@@ -7,6 +7,19 @@ import { validate, ok } from '../../../contracts/index.js';
 import * as repo from '../repo.js';
 import { requireAuth, requireRole, httpError } from '../auth.js';
 import { isValidDay, addDays, todayIn } from '../tz.js';
+import { config } from '../config.js';
+
+/** Бесплатный тариф: не больше config.freeMaxStaff работающих мастеров. */
+async function assertStaffLimit(salonId, excludeId = null) {
+  const salon = await repo.getSalon(salonId);
+  if (salon.plan !== 'free') return;
+  const n = await repo.countActiveStaff(salonId);
+  const cur = excludeId ? await repo.getStaff(salonId, excludeId) : null;
+  const active = n - (cur?.active ? 1 : 0);
+  if (active >= config.freeMaxStaff) {
+    throw httpError(402, `на бесплатном тарифе — ${config.freeMaxStaff} работающий мастер; для большего нужен тариф Про`);
+  }
+}
 
 export const catalogRouter = Router();
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -31,6 +44,7 @@ catalogRouter.get('/staff', wrap(async (req, res) => {
 
 catalogRouter.post('/staff', editors, wrap(async (req, res) => {
   check('staff', req.body);
+  if (req.body.active !== false) await assertStaffLimit(req.user.salonId);
   res.status(201).json(ok(await repo.createStaff(req.user.salonId, { ...req.body, name: req.body.name.trim() })));
 }));
 
@@ -45,6 +59,7 @@ catalogRouter.patch('/staff/:id', editors, wrap(async (req, res) => {
   if (body.name !== undefined) body.name = String(body.name).trim();
   const problems = validate('staff', { name: 'x', ...body });   // name в patch необязателен
   if (problems.length) throw httpError(400, problems.join('; '));
+  if (body.active === true) await assertStaffLimit(req.user.salonId, req.params.id);
   const s = await repo.updateStaff(req.user.salonId, req.params.id, body);
   if (!s) throw httpError(404, 'мастер не найден');
   res.json(ok(s));

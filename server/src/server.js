@@ -15,6 +15,8 @@ import { catalogRouter } from './routes/catalog.js';
 import { bookingRouter } from './routes/booking.js';
 import { telegramRouter } from './routes/telegram.js';
 import { mailingsRouter } from './routes/mailings.js';
+import { reportsRouter } from './routes/reports.js';
+import { adminRouter } from './routes/admin.js';
 import * as tg from './telegram.js';
 import { tickReminders } from './reminders.js';
 import { tickMailings } from './mailings.js';
@@ -42,10 +44,12 @@ export function createApp() {
 
   app.use('/api/auth', authRouter);
   app.use('/api/telegram', telegramRouter);
+  app.use('/api/admin', adminRouter);          // до защищённых роутеров: у него свой токен, не сеанс
   app.use('/api', salonRouter);
   app.use('/api', catalogRouter);
   app.use('/api', bookingRouter);
   app.use('/api', mailingsRouter);
+  app.use('/api', reportsRouter);
   app.use('/api', (_req, res) => res.status(404).json(fail('нет такого маршрута')));
 
   // PWA. Оболочку кэширует service worker, поэтому с сервера — без долгого кэша.
@@ -66,6 +70,9 @@ export function createApp() {
 // Запускаемся только при прямом вызове — при импорте из тестов слушать порт не нужно.
 const isMain = !!process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
+  // Мониторинг на минималках: любая необработанная ошибка — в лог Render, а не тихая смерть.
+  process.on('unhandledRejection', (e) => console.error('[unhandled]', e));
+  process.on('uncaughtException', (e) => { console.error('[uncaught]', e); process.exit(1); });
   await db.initSchema();
   await repo.purgeSessions();
   await repo.ensureSlugs();
