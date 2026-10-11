@@ -79,6 +79,8 @@ export function pageSettings() {
       <p class="muted">${esc(t('settings.version'))}: ${esc(String(/** @type {any} */ (self).APP_VERSION || ''))} · <a href="policy.html" target="_blank" rel="noopener">${esc(t('settings.policy'))}</a></p>
     </div>`;
 
+  const $ = (s) => /** @type {HTMLInputElement} */ (el.querySelector(s));
+
   if (isOwner) {
     $('#backup').onclick = async () => {
       const out = $('#backupOut');
@@ -95,7 +97,6 @@ export function pageSettings() {
     };
   }
 
-  const $ = (s) => /** @type {HTMLInputElement} */ (el.querySelector(s));
 
   // Ссылка записи и напоминания: свежие данные с сервера (имя бота знает только он).
   async function loadTelegram() {
