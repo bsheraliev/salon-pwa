@@ -65,6 +65,11 @@ async function openCard(id, onChange) {
     ${field(t('common.name'), `<input id="name" maxlength="120" value="${esc(c.name)}">`)}
     ${field(t('common.phone'), `<input id="phone" maxlength="32" inputmode="tel" value="${esc(c.phone)}">`)}
     ${field(t('common.note'), `<input id="note" maxlength="500" value="${esc(c.note)}">`)}
+    <div class="row">
+      ${field(t('clients.birthday'), `<input id="bd" type="date" value="${esc(/^\d{4}-\d{2}-\d{2}$/.test(c.birthday) ? c.birthday : '')}">`)}
+      <label class="check" style="margin-top:18px"><input type="checkbox" id="mk" ${c.marketingOk ? 'checked' : ''}> ${esc(t('clients.marketing'))}</label>
+    </div>
+    <p class="muted">${esc(c.tgChatId ? t('clients.tg') : t('clients.noTg'))}</p>
     <p class="err" id="err" hidden></p>
     <h4>${esc(t('clients.history'))} (${visits.length})</h4>
     <ul class="items visits">${visits.length ? visits.map((v) => `
@@ -88,7 +93,8 @@ async function openCard(id, onChange) {
           () => window.go('journal'));
       } },
       { label: t('common.save'), cls: 'primary', onClick: async ({ close, button }) => {
-        const payload = { name: $('#name').value.trim(), phone: $('#phone').value.trim(), note: $('#note').value.trim() };
+        const payload = { name: $('#name').value.trim(), phone: $('#phone').value.trim(), note: $('#note').value.trim(),
+          birthday: $('#bd').value, marketingOk: $('#mk').checked };
         const problems = validate('client', payload);
         if (problems.length) { $('#err').textContent = problems.join('; '); $('#err').hidden = false; return; }
         button.disabled = true;

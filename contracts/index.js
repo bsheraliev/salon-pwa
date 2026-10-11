@@ -15,6 +15,9 @@ export const SLOT_STEPS = [10, 15, 20, 30];
 export const LANGS = ['ru', 'tg'];
 /** Понедельник первый — так привычнее в РТ. Номера дней — как в JS `Date.getDay()` (0 = воскресенье). */
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
+/** Сегменты рассылок. */
+export const SEGMENT_TYPES = ['all', 'inactive', 'birthday', 'service'];
+export const MAILING_STATUSES = ['scheduled', 'sending', 'done', 'cancelled'];
 
 /**
  * Описание сущностей: тип поля, обязательность, пределы. Хватает без Zod и без сборки.
@@ -72,9 +75,18 @@ export const SCHEMAS = {
     sort:        { type: 'number',  required: false, min: 0, max: 1000 },
   },
   client: {
-    name:  { type: 'string', required: true,  max: 120 },
-    phone: { type: 'string', required: false, max: 32 },
-    note:  { type: 'string', required: false, max: 500 },
+    name:        { type: 'string',  required: true,  max: 120 },
+    phone:       { type: 'string',  required: false, max: 32 },
+    note:        { type: 'string',  required: false, max: 500 },
+    birthday:    { type: 'string',  required: false, max: 10 },   // ГГГГ-ММ-ДД или ММ-ДД
+    marketingOk: { type: 'boolean', required: false },            // согласие на рассылки
+  },
+  /** Рассылка. segment проверяется отдельно (segments.js): { type, days | within | serviceId }. */
+  mailing: {
+    title:       { type: 'string', required: true,  max: 120 },
+    text:        { type: 'string', required: true,  min: 5, max: 2000 },
+    segment:     { type: 'object', required: true },
+    scheduledAt: { type: 'string', required: false, max: 32 },
   },
   /** Новая запись. Клиент — либо существующий (clientId), либо имя (+телефон): найдём или заведём. */
   appointment: {
@@ -114,7 +126,7 @@ export function validate(name, obj) {
       if (rule.required) errors.push(`${field}: обязательное поле`);
       continue;
     }
-    const actual = Array.isArray(v) ? 'array' : typeof v;
+    const actual = Array.isArray(v) ? 'array' : typeof v;   // object — обычный объект, не массив
     if (actual !== rule.type || (rule.type === 'number' && !Number.isFinite(v))) {
       errors.push(`${field}: ожидался ${rule.type}`);
       continue;

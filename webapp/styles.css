@@ -198,6 +198,9 @@ body.auth .burger, body.auth .sidebar { display: none; }
 .seg button.on { background: var(--surface); color: var(--text); font-weight: 500; }
 .w-staff { width: auto; min-width: 140px; }
 
+.qr { width: 160px; height: 160px; background: #fff; border-radius: 8px; padding: 6px; }
+.qr svg { width: 100%; height: 100%; display: block; }
+
 /* Клиенты */
 .search { margin-bottom: 10px; }
 ul.items.clickable li { cursor: pointer; }
@@ -205,7 +208,13 @@ ul.items.clickable li:hover { background: #ffffff06; }
 .chev { color: var(--muted); font-size: 20px; padding: 0 6px; }
 ul.visits { max-height: 320px; overflow: auto; }
 
-.status { padding: 2px 8px; border-radius: 999px; background: var(--surface-2); font-size: 13px; }
+.status { padding: 2px 8px; border-radius: 999px; background: var(--surface-2); font-size: 13px; white-space: nowrap; }
+.status.ml-done, .status.ml-sent { color: var(--ok); }
+.status.ml-sending, .status.ml-pending { color: var(--warn); }
+.status.ml-cancelled, .status.ml-skipped { color: var(--muted); }
+.status.ml-failed { color: var(--danger); }
+.mail-text { white-space: pre-wrap; background: var(--surface-2); border-radius: 8px; padding: 10px 12px; }
+textarea { resize: vertical; min-height: 80px; }
 .status.st-done { color: var(--ok); }
 .status.st-no_show { color: var(--warn); }
 .status.st-cancelled { color: var(--muted); }

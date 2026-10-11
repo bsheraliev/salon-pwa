@@ -4,7 +4,23 @@
 
 const RU = {
   'app.name': 'Запись в салон',
-  'nav.journal': 'Журнал', 'nav.clients': 'Клиенты', 'nav.staff': 'Мастера', 'nav.services': 'Услуги', 'nav.settings': 'Настройки',
+  'nav.journal': 'Журнал', 'nav.clients': 'Клиенты', 'nav.staff': 'Мастера', 'nav.services': 'Услуги',
+  'nav.mailings': 'Рассылки', 'nav.settings': 'Настройки',
+
+  'mail.title': 'Рассылки', 'mail.new': 'Новая рассылка', 'mail.empty': 'Рассылок ещё не было.',
+  'mail.gapHint': 'Уходят только клиентам с Telegram и с согласием; одному клиенту — не чаще раза в {n} дн.',
+  'mail.name': 'Название (для себя)', 'mail.segment': 'Кому', 'mail.text': 'Текст сообщения',
+  'mail.textHint': 'Подстановки: {name} — имя клиента, {salon} — название салона. Внизу сообщения сам добавится «Отписаться: /stop».',
+  'mail.seg.all': 'Все клиенты с Telegram', 'mail.seg.inactive': 'Давно не были', 'mail.seg.inactiveN': 'не были {n}+ дней',
+  'mail.seg.birthday': 'Именинники', 'mail.seg.birthdayN': 'именинники в ближайшие {n} дн.', 'mail.seg.service': 'Делали услугу',
+  'mail.days': 'Не были, дней', 'mail.within': 'ДР в ближайшие, дней', 'mail.count': 'Посчитать получателей',
+  'mail.countOut': 'Получат {n}', 'mail.later': 'Отправить позже', 'mail.when': 'Когда', 'mail.send': 'Отправить',
+  'mail.confirm': 'Отправить рассылку? Отменить можно, пока она не ушла целиком.',
+  'mail.created': 'Рассылка поставлена в очередь: получателей {n}', 'mail.cancel': 'Остановить рассылку',
+  'mail.cancelConfirm': 'Остановить? Кто ещё не получил — не получит.', 'mail.recipients': 'Получатели',
+  'mail.counts': 'отправлено {sent} · пропущено {skipped} · ошибок {failed} · всего {total}',
+  'mail.status.scheduled': 'В очереди', 'mail.status.sending': 'Отправляется', 'mail.status.done': 'Отправлена', 'mail.status.cancelled': 'Остановлена',
+  'mail.item.pending': 'ждёт', 'mail.item.sent': 'отправлено', 'mail.item.skipped': 'пропущен', 'mail.item.failed': 'ошибка',
   'net.online': 'сеть есть', 'net.offline': 'офлайн',
   'api.timeout': 'сервер не ответил', 'api.offline': 'нет связи с сервером',
   'offline.cached': 'Без связи — показаны данные на {time}', 'offline.pending': 'в очереди: {n}',
@@ -31,6 +47,8 @@ const RU = {
   'clients.visits': 'визитов', 'clients.lastVisit': 'последний', 'clients.history': 'История визитов',
   'clients.noVisits': 'Визитов пока не было.', 'clients.book': 'Записать', 'clients.notFound': 'Никого не нашли.',
   'clients.empty': 'Клиенты появляются здесь сами после первой записи. Можно добавить и вручную.',
+  'clients.birthday': 'День рождения', 'clients.marketing': 'Согласен на новости салона в Telegram',
+  'clients.tg': 'Telegram подключён', 'clients.noTg': 'Telegram не подключён — рассылки и напоминания не дойдут',
   'journal.noStaff': 'Добавьте мастеров и услуги — журнал появится здесь.',
   'journal.hint': 'Нажмите на свободное место в колонке мастера, чтобы записать клиента.',
 
@@ -73,6 +91,7 @@ const RU = {
   'settings.reminders': 'Напоминать клиентам в Telegram за сутки и за два часа',
   'settings.botHint': 'Дайте эту ссылку клиентам: в соцсетях, на визитке, в QR-коде. Открыв её, клиент сразу попадает в запись вашего салона.',
   'settings.botOff': 'Бот не подключён. Чтобы клиенты записывались через Telegram, владелец сервиса задаёт токен бота на сервере.',
+  'settings.qr': 'QR-код для печати', 'settings.qrDownload': 'Скачать QR (SVG)',
 
   'role.owner': 'Владелец', 'role.admin': 'Администратор', 'role.master': 'Мастер',
   'lang.ru': 'Русский', 'lang.tg': 'Тоҷикӣ',

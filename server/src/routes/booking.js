@@ -193,6 +193,7 @@ bookingRouter.patch('/clients/:id', wrap(async (req, res) => {
   if (body.phone !== undefined) body.phone = normPhone(body.phone);
   const problems = validate('client', { name: 'x', ...body });
   if (problems.length) throw httpError(400, problems.join('; '));
+  if (body.birthday && !/^(\d{4}-)?\d{2}-\d{2}$/.test(body.birthday)) throw httpError(400, 'birthday: ГГГГ-ММ-ДД или ММ-ДД');
   const c = await repo.updateClient(req.user.salonId, req.params.id, body);
   if (!c) throw httpError(404, 'клиент не найден');
   res.json(ok(c));

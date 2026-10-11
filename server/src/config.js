@@ -23,6 +23,9 @@ export const config = {
   loginMaxAttempts: Number(process.env.LOGIN_MAX_ATTEMPTS) || 5,
   loginBlockMin: Number(process.env.LOGIN_BLOCK_MIN) || 15,
 
+  // Рассылки: не чаще одного сообщения клиенту за столько дней (напоминания о записи не в счёт).
+  mailingGapDays: Number(process.env.MAILING_GAP_DAYS) || 7,
+
   // Папка PWA, которую сервер отдаёт как статику (один сервис на Render = и API, и приложение).
   webappDir: path.resolve(serverDir, '..', 'webapp'),
 

@@ -2,6 +2,7 @@
 /* Настройки салона и пользователи (владелец заводит администраторов и мастеров). */
 
 import { Router } from 'express';
+import QRCode from 'qrcode';
 import { validate, normPhone, ok } from '../../../contracts/index.js';
 import * as repo from '../repo.js';
 import * as tg from '../telegram.js';
@@ -27,6 +28,14 @@ salonRouter.use(requireAuth);
 
 salonRouter.get('/salon', wrap(async (req, res) => {
   res.json(ok(withBotLink(await repo.getSalon(req.user.salonId))));
+}));
+
+/** QR-код ссылки записи (SVG): для визитки, стойки, витрины. Отдаём JSON — <img> не умеет Bearer. */
+salonRouter.get('/salon/qr', wrap(async (req, res) => {
+  const salon = withBotLink(await repo.getSalon(req.user.salonId));
+  if (!salon.botLink) throw httpError(404, 'бот не подключён — ссылки для записи пока нет');
+  const svg = await QRCode.toString(salon.botLink, { type: 'svg', margin: 2, errorCorrectionLevel: 'M' });
+  res.json(ok({ link: salon.botLink, svg }));
 }));
 
 salonRouter.patch('/salon', requireRole('owner', 'admin'), wrap(async (req, res) => {
