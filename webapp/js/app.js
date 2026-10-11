@@ -12,6 +12,7 @@ import { pageClients } from './pages/clients.js';
 import { pageStaff } from './pages/staff.js';
 import { pageServices } from './pages/services.js';
 import { pageMailings } from './pages/mailings.js';
+import { pageReports } from './pages/reports.js';
 import { pageSettings } from './pages/settings.js';
 
 /** Порядок в меню = порядок здесь. roles — кому пункт виден. */
@@ -21,6 +22,7 @@ export const ROUTES = [
   { id: 'staff',    title: 'nav.staff',    roles: ['owner', 'admin'] },
   { id: 'services', title: 'nav.services', roles: ['owner', 'admin'] },
   { id: 'mailings', title: 'nav.mailings', roles: ['owner', 'admin'] },
+  { id: 'reports',  title: 'nav.reports',  roles: ['owner', 'admin'] },
   { id: 'settings', title: 'nav.settings', roles: ['owner', 'admin', 'master'] },
 ];
 
@@ -31,6 +33,7 @@ const PAGES = {
   staff: pageStaff,
   services: pageServices,
   mailings: pageMailings,
+  reports: pageReports,
   settings: pageSettings,
 };
 

@@ -20,4 +20,6 @@ services:
         value: "30"
       - key: BOT_TOKEN            # токен Telegram-бота записи от @BotFather; пусто — бот выключен
         sync: false
+      - key: ADMIN_TOKEN          # секрет владельца сервиса для /api/admin (салоны, тарифы); пусто — выключен
+        sync: false
       # PORT и RENDER_EXTERNAL_URL (публичный адрес для webhook) Render задаёт сам

@@ -25,8 +25,24 @@ export class ConflictError extends Error {
 const toSalon = (r) => r && ({
   id: r.id, name: r.name, tz: r.tz, phone: r.phone, address: r.address, lang: r.lang,
   slotStepMin: Number(r.slot_step_min), slug: r.slug || '', reminders: r.reminders === undefined || !!Number(r.reminders),
-  createdAt: r.created_at,
+  plan: r.plan || 'free', createdAt: r.created_at,
 });
+
+/** Тариф меняет только владелец сервиса (routes/admin.js). */
+export const setSalonPlan = (id, plan) => db.run('UPDATE salons SET plan = ? WHERE id = ?', [plan, id]);
+
+/** Все салоны с числом мастеров и записей — для владельца сервиса. */
+export async function listSalonsAdmin() {
+  return (await db.all(`
+    SELECT s.*, (SELECT COUNT(*) FROM staff st WHERE st.salon_id = s.id AND st.active = 1) AS staff_n,
+           (SELECT COUNT(*) FROM appointments a WHERE a.salon_id = s.id) AS appts_n,
+           (SELECT MAX(a.created_at) FROM appointments a WHERE a.salon_id = s.id) AS last_appt
+    FROM salons s ORDER BY s.created_at DESC`))
+    .map((r) => ({ ...toSalon(r), staffCount: Number(r.staff_n), appointmentsCount: Number(r.appts_n), lastAppointmentAt: r.last_appt || '' }));
+}
+
+export const countActiveStaff = async (salonId) =>
+  Number((await db.get('SELECT COUNT(*) AS n FROM staff WHERE salon_id = ? AND active = 1', [salonId]))?.n || 0);
 
 /** Свободное имя для ссылки: из названия, при занятости — с номером. */
 async function uniqueSlug(name, t = db, excludeId = null) {
@@ -399,6 +415,53 @@ export async function clientActivity(salonId, nowIso) {
   const map = {};
   for (const r of rows) map[r.client_id] = { lastVisit: r.last_visit || '', hasUpcoming: !!Number(r.has_upcoming) };
   return map;
+}
+
+// ───────────────────────── Отчёты и резервная копия
+
+/** Записи салона за период (по началу), без имён — для расчётов. */
+export const appointmentsBetween = async (salonId, fromIso, toIso) =>
+  (await db.all(`SELECT id, staff_id, service_id, client_id, starts_at, ends_at, status, price, source, created_at
+                 FROM appointments WHERE salon_id = ? AND starts_at >= ? AND starts_at < ?`, [salonId, fromIso, toIso]))
+    .map((r) => ({ id: r.id, staffId: r.staff_id, serviceId: r.service_id, clientId: r.client_id, startsAt: r.starts_at,
+      endsAt: r.ends_at, status: r.status, price: Number(r.price), source: r.source, createdAt: r.created_at }));
+
+/** Графики всех мастеров салона: { staffId → [{ weekday, startMin, endMin }] }. */
+export async function schedulesAll(salonId) {
+  const rows = await db.all(`SELECT ss.* FROM staff_schedule ss JOIN staff s ON s.id = ss.staff_id WHERE s.salon_id = ?`, [salonId]);
+  const map = {};
+  for (const r of rows) (map[r.staff_id] ||= []).push(toDay(r));
+  return map;
+}
+
+/** Выходные мастеров салона в диапазоне дат: Set «staffId|day». */
+export async function daysOffBetween(salonId, fromDay, toDay) {
+  const rows = await db.all(`SELECT d.staff_id, d.day FROM staff_day_off d JOIN staff s ON s.id = d.staff_id
+                             WHERE s.salon_id = ? AND d.day >= ? AND d.day <= ?`, [salonId, fromDay, toDay]);
+  return new Set(rows.map((r) => `${r.staff_id}|${r.day}`));
+}
+
+/** Первый состоявшийся визит каждого клиента: { clientId → starts_at }. */
+export async function firstDoneVisits(salonId) {
+  const rows = await db.all(`SELECT client_id, MIN(starts_at) AS first FROM appointments
+                             WHERE salon_id = ? AND status = 'done' GROUP BY client_id`, [salonId]);
+  const map = {};
+  for (const r of rows) map[r.client_id] = r.first;
+  return map;
+}
+
+/** Всё содержимое салона одним объектом — резервная копия для владельца салона. */
+export async function exportSalon(salonId) {
+  const salon = await getSalon(salonId);
+  const staff = (await db.all('SELECT * FROM staff WHERE salon_id = ? ORDER BY created_at', [salonId])).map(toStaff);
+  for (const s of staff) s.schedule = await getSchedule(s.id);
+  return {
+    exportedAt: now(), salon,
+    staff,
+    services: (await db.all('SELECT * FROM services WHERE salon_id = ? ORDER BY created_at', [salonId])).map(toService),
+    clients: (await db.all('SELECT * FROM clients WHERE salon_id = ? ORDER BY created_at', [salonId])).map(toClient),
+    appointments: (await db.all(APPT_SELECT + ' WHERE a.salon_id = ? ORDER BY a.starts_at', [salonId])).map(toAppt),
+  };
 }
 
 export async function clientsWithService(salonId, serviceId) {

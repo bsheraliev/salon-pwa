@@ -18,6 +18,8 @@ export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
 /** Сегменты рассылок. */
 export const SEGMENT_TYPES = ['all', 'inactive', 'birthday', 'service'];
 export const MAILING_STATUSES = ['scheduled', 'sending', 'done', 'cancelled'];
+/** Тарифы: free — один мастер и без рассылок; pro — без ограничений. */
+export const PLANS = ['free', 'pro'];
 
 /**
  * Описание сущностей: тип поля, обязательность, пределы. Хватает без Zod и без сборки.

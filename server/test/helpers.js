@@ -64,10 +64,12 @@ export async function registerSalon(api, overrides = {}) {
   return { ...body.data, phone, password };
 }
 
-/** Салон с одним мастером (пн–сб 09:00–18:00) и одной услугой на 60 минут. */
+/** Салон на тарифе Про с одним мастером (пн–сб 09:00–18:00) и одной услугой на 60 минут. */
 export async function seedSalon(api) {
   const reg = await registerSalon(api);
   const t = reg.token;
+  // Тесты заводят по нескольку мастеров и рассылки — бесплатный тариф этого не позволяет.
+  await (await import('../src/repo.js')).setSalonPlan(reg.salon.id, 'pro');
   const staff = (await api('POST', '/api/staff', { name: 'Мастер Анна', color: '#f472b6' }, t)).body.data;
   await api('PUT', `/api/staff/${staff.id}/schedule`, {
     days: [1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, startMin: 9 * 60, endMin: 18 * 60 })),

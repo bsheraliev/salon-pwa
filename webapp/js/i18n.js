@@ -5,7 +5,19 @@
 const RU = {
   'app.name': 'Запись в салон',
   'nav.journal': 'Журнал', 'nav.clients': 'Клиенты', 'nav.staff': 'Мастера', 'nav.services': 'Услуги',
-  'nav.mailings': 'Рассылки', 'nav.settings': 'Настройки',
+  'nav.mailings': 'Рассылки', 'nav.reports': 'Отчёты', 'nav.settings': 'Настройки',
+
+  'rep.title': 'Отчёты', 'rep.week': 'Неделя', 'rep.month': 'Месяц', 'rep.prevMonth': 'Прошлый месяц',
+  'rep.load': 'Загрузка', 'rep.revenue': 'Выручка', 'rep.noShow': 'Неявки', 'rep.return': 'Возвратность',
+  'rep.appointments': 'Записей', 'rep.done': 'Пришли', 'rep.cancelled': 'Отмены', 'rep.bookedShort': 'ждут', 'rep.h': 'ч',
+  'rep.doneN': 'состоялось визитов: {n}', 'rep.noShowN': 'не пришли: {n}',
+  'rep.clientsN': 'клиентов {all}: вернулись {back}, новых {fresh}', 'rep.sources': 'через приложение {app}, через бота {bot}',
+  'rep.hint': 'Загрузка — занятые часы (пришли + записаны) к рабочим часам по графику за период. Выручка — по состоявшимся визитам, по цене услуги на момент записи. Возвратность — доля клиентов периода, чей первый визит был раньше.',
+
+  'settings.plan': 'Тариф', 'settings.planFree': 'Бесплатный — один работающий мастер, без рассылок',
+  'settings.planPro': 'Про — без ограничений', 'settings.planHint': 'Тариф меняет владелец сервиса.',
+  'settings.backup': 'Резервная копия', 'settings.backupHint': 'Все данные салона одним файлом: мастера, услуги, клиенты, записи. Только владелец.',
+  'settings.download': 'Скачать копию (JSON)', 'settings.policy': 'Политика обработки данных',
 
   'mail.title': 'Рассылки', 'mail.new': 'Новая рассылка', 'mail.empty': 'Рассылок ещё не было.',
   'mail.gapHint': 'Уходят только клиентам с Telegram и с согласием; одному клиенту — не чаще раза в {n} дн.',

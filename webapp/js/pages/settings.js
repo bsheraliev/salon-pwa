@@ -61,11 +61,39 @@ export function pageSettings() {
     </div>
 
     <div class="card">
+      <h3>${esc(t('settings.plan'))}</h3>
+      <p><b>${esc(salon.plan === 'pro' ? t('settings.planPro') : t('settings.planFree'))}</b></p>
+      <p class="muted">${esc(t('settings.planHint'))}</p>
+    </div>
+
+    ${isOwner ? `<div class="card">
+      <h3>${esc(t('settings.backup'))}</h3>
+      <p class="muted">${esc(t('settings.backupHint'))}</p>
+      <div class="row"><button class="ghost" id="backup">${esc(t('settings.download'))}</button><span class="muted" id="backupOut"></span></div>
+    </div>` : ''}
+
+    <div class="card">
       <h3>${esc(t('settings.account'))}</h3>
       <p><b>${esc(user.name || '')}</b> · ${esc(t('role.' + user.role))} · ${esc(user.phone || '')}</p>
       <div class="row"><button class="ghost danger" id="logout">${esc(t('settings.logout'))}</button></div>
-      <p class="muted">${esc(t('settings.version'))}: ${esc(String(/** @type {any} */ (self).APP_VERSION || ''))}</p>
+      <p class="muted">${esc(t('settings.version'))}: ${esc(String(/** @type {any} */ (self).APP_VERSION || ''))} · <a href="policy.html" target="_blank" rel="noopener">${esc(t('settings.policy'))}</a></p>
     </div>`;
+
+  if (isOwner) {
+    $('#backup').onclick = async () => {
+      const out = $('#backupOut');
+      out.textContent = t('common.loading');
+      const r = await apiGet('/api/salon/export');
+      if (!r.ok) { out.textContent = r.error || ''; return; }
+      const blob = new Blob([JSON.stringify(r.data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `salon-${r.data.salon.slug || 'export'}-${r.data.exportedAt.slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      out.textContent = `${r.data.appointments.length} · ${r.data.clients.length}`;
+    };
+  }
 
   const $ = (s) => /** @type {HTMLInputElement} */ (el.querySelector(s));
 
