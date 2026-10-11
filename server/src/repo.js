@@ -236,8 +236,14 @@ export async function updateService(salonId, id, patch) {
 
 const toClient = (r) => r && ({
   id: r.id, salonId: r.salon_id, name: r.name, phone: r.phone, note: r.note,
-  tgUserId: r.tg_user_id || '', tgChatId: r.tg_chat_id || '', createdAt: r.created_at,
+  tgUserId: r.tg_user_id || '', tgChatId: r.tg_chat_id || '',
+  birthday: r.birthday || '', marketingOk: r.marketing_ok === undefined || !!Number(r.marketing_ok),
+  lastMailingAt: r.last_mailing_at || '', createdAt: r.created_at,
 });
+
+/** Согласие на рассылки по Telegram-аккаунту (команды /stop и /resume в боте). */
+export const setMarketingByTg = (tgUserId, ok) =>
+  db.run('UPDATE clients SET marketing_ok = ? WHERE tg_user_id = ?', [ok ? 1 : 0, String(tgUserId)]);
 
 /** Клиент салона по его Telegram-аккаунту (для бота). */
 export const findClientByTg = async (salonId, tgUserId) =>
@@ -305,9 +311,99 @@ export async function updateClient(salonId, id, patch) {
   const cur = await getClient(salonId, id);
   if (!cur) return null;
   const n = merge(cur, patch);
-  await db.run('UPDATE clients SET name = ?, phone = ?, note = ?, search = ? WHERE id = ?',
-    [n.name, n.phone, n.note, searchKey(n.name, n.phone), id]);
+  await db.run(`UPDATE clients SET name = ?, phone = ?, note = ?, search = ?, birthday = ?, marketing_ok = ?
+                WHERE id = ?`,
+    [n.name, n.phone, n.note, searchKey(n.name, n.phone), n.birthday || '', n.marketingOk ? 1 : 0, id]);
   return n;
+}
+
+// ───────────────────────── Рассылки
+
+const toMailing = (r) => r && ({
+  id: r.id, salonId: r.salon_id, title: r.title, text: r.text, segment: JSON.parse(r.segment || '{}'),
+  status: r.status, scheduledAt: r.scheduled_at, createdBy: r.created_by, createdAt: r.created_at,
+  finishedAt: r.finished_at || '', total: Number(r.total), sent: Number(r.sent), skipped: Number(r.skipped),
+  failed: Number(r.failed),
+});
+
+export const listMailings = async (salonId, limit = 100) =>
+  (await db.all('SELECT * FROM mailings WHERE salon_id = ? ORDER BY created_at DESC LIMIT ?', [salonId, limit])).map(toMailing);
+
+export const getMailing = async (salonId, id) =>
+  toMailing(await db.get('SELECT * FROM mailings WHERE id = ? AND salon_id = ?', [id, salonId]));
+
+/** Рассылка + снимок получателей одной транзакцией. */
+export async function createMailing(salonId, { title, text, segment, scheduledAt, createdBy = null }, clientIds) {
+  const m = { id: makeId('ml'), salonId, title, text, segment, status: 'scheduled', scheduledAt, createdBy,
+    createdAt: now(), finishedAt: '', total: clientIds.length, sent: 0, skipped: 0, failed: 0 };
+  await db.tx(async (t) => {
+    await t.run(`INSERT INTO mailings (id, salon_id, title, text, segment, status, scheduled_at, created_by, created_at, total)
+                 VALUES (?, ?, ?, ?, ?, 'scheduled', ?, ?, ?, ?)`,
+      [m.id, salonId, title, text, JSON.stringify(segment), scheduledAt, createdBy, m.createdAt, clientIds.length]);
+    for (const cid of clientIds) {
+      await t.run('INSERT INTO mailing_items (id, mailing_id, client_id) VALUES (?, ?, ?)', [makeId('mi'), m.id, cid]);
+    }
+  });
+  return m;
+}
+
+export const setMailingStatus = (id, status, finishedAt = '') =>
+  db.run('UPDATE mailings SET status = ?, finished_at = ? WHERE id = ?', [status, finishedAt, id]);
+
+/** Рассылки, которым пора отправляться (время пришло или уже идёт отправка). */
+export const dueMailings = async (nowIso) =>
+  (await db.all(`SELECT * FROM mailings WHERE (status = 'scheduled' AND scheduled_at <= ?) OR status = 'sending'
+                 ORDER BY scheduled_at`, [nowIso])).map(toMailing);
+
+/** Следующая пачка неотправленных получателей рассылки — с данными клиента. */
+export async function pendingItems(mailingId, limit) {
+  return (await db.all(`SELECT i.id, i.client_id, c.name, c.tg_chat_id, c.marketing_ok, c.last_mailing_at
+    FROM mailing_items i JOIN clients c ON c.id = i.client_id
+    WHERE i.mailing_id = ? AND i.status = 'pending' ORDER BY i.id LIMIT ?`, [mailingId, limit]))
+    .map((r) => ({ id: r.id, clientId: r.client_id, name: r.name, tgChatId: r.tg_chat_id || '',
+      marketingOk: !!Number(r.marketing_ok), lastMailingAt: r.last_mailing_at || '' }));
+}
+
+/** Отметить получателя и обновить счётчик рассылки одним махом. */
+export async function finishItem(mailingId, itemId, status, reason = '', sentAt = '') {
+  const col = status === 'sent' ? 'sent' : status === 'failed' ? 'failed' : 'skipped';
+  await db.tx(async (t) => {
+    await t.run('UPDATE mailing_items SET status = ?, reason = ?, sent_at = ? WHERE id = ?', [status, reason, sentAt, itemId]);
+    await t.run(`UPDATE mailings SET ${col} = ${col} + 1 WHERE id = ?`, [mailingId]);
+  });
+}
+
+export const touchClientMailing = (clientId, atIso) =>
+  db.run('UPDATE clients SET last_mailing_at = ? WHERE id = ?', [atIso, clientId]);
+
+/** Все получатели рассылки с итогом по каждому — для карточки рассылки. */
+export const listItems = async (mailingId) =>
+  (await db.all(`SELECT i.*, c.name AS client_name FROM mailing_items i JOIN clients c ON c.id = i.client_id
+                 WHERE i.mailing_id = ? ORDER BY i.id`, [mailingId]))
+    .map((r) => ({ id: r.id, clientId: r.client_id, clientName: r.client_name, status: r.status, reason: r.reason, sentAt: r.sent_at || '' }));
+
+export const countPending = async (mailingId) =>
+  Number((await db.get(`SELECT COUNT(*) AS n FROM mailing_items WHERE mailing_id = ? AND status = 'pending'`, [mailingId]))?.n || 0);
+
+/** Кандидаты в получатели салона: с Telegram, с согласием. Сегментация — в segments.js. */
+export const reachableClients = async (salonId) =>
+  (await db.all(`SELECT * FROM clients WHERE salon_id = ? AND tg_chat_id <> '' AND marketing_ok = 1 ORDER BY name`, [salonId])).map(toClient);
+
+/** Для сегментов: последний визит (без отменённых), ближайшая запись, услуги — по клиентам салона. */
+export async function clientActivity(salonId, nowIso) {
+  const rows = await db.all(`
+    SELECT client_id,
+           MAX(CASE WHEN starts_at < ? AND status <> 'cancelled' THEN starts_at ELSE NULL END) AS last_visit,
+           MAX(CASE WHEN starts_at >= ? AND status = 'booked' THEN 1 ELSE 0 END) AS has_upcoming
+    FROM appointments WHERE salon_id = ? GROUP BY client_id`, [nowIso, nowIso, salonId]);
+  const map = {};
+  for (const r of rows) map[r.client_id] = { lastVisit: r.last_visit || '', hasUpcoming: !!Number(r.has_upcoming) };
+  return map;
+}
+
+export async function clientsWithService(salonId, serviceId) {
+  return new Set((await db.all(`SELECT DISTINCT client_id FROM appointments
+    WHERE salon_id = ? AND service_id = ? AND status <> 'cancelled'`, [salonId, serviceId])).map((r) => r.client_id));
 }
 
 // ───────────────────────── Записи

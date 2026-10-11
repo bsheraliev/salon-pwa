@@ -14,8 +14,10 @@ import { salonRouter } from './routes/salon.js';
 import { catalogRouter } from './routes/catalog.js';
 import { bookingRouter } from './routes/booking.js';
 import { telegramRouter } from './routes/telegram.js';
+import { mailingsRouter } from './routes/mailings.js';
 import * as tg from './telegram.js';
 import { tickReminders } from './reminders.js';
+import { tickMailings } from './mailings.js';
 
 export function createApp() {
   const app = express();
@@ -43,6 +45,7 @@ export function createApp() {
   app.use('/api', salonRouter);
   app.use('/api', catalogRouter);
   app.use('/api', bookingRouter);
+  app.use('/api', mailingsRouter);
   app.use('/api', (_req, res) => res.status(404).json(fail('нет такого маршрута')));
 
   // PWA. Оболочку кэширует service worker, поэтому с сервера — без долгого кэша.
@@ -71,6 +74,7 @@ if (isMain) {
     const hooked = await tg.setupWebhook();
     console.log(`[bot] @${me?.username || '?'} · webhook: ${hooked ? config.publicUrl : 'не поставлен (нет PUBLIC_URL)'}`);
     setInterval(() => tickReminders().catch((e) => console.error('[reminders]', e)), 60_000);
+    setInterval(() => tickMailings().catch((e) => console.error('[mailings]', e)), 60_000);
   } else {
     console.log('[bot] не настроен (нет BOT_TOKEN) — запись только через приложение');
   }

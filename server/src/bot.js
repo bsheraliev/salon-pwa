@@ -26,6 +26,9 @@ const T = {
   confirmTitle: 'Проверьте запись:', confirm: 'Подтвердить', cancelFlow: 'Отмена',
   taken: 'Это время только что заняли. Выберите другое.',
   booked: 'Вы записаны!', cancelled: 'Запись отменена.', notYours: 'Эта запись не ваша.',
+  consent: 'Напоминания о записи придут сюда. Салон может присылать и новости; отписаться от них — /stop.',
+  stopped: 'Новости салона вам больше не приходят. Напоминания о ваших записях остаются. Вернуть новости — /resume.',
+  resumed: 'Новости салона снова будут приходить.',
   noAppts: 'Ближайших записей нет.', cancelBtn: 'Отменить', moveBtn: 'Перенести',
   moveDay: 'На какой день перенести?', moved: 'Запись перенесена.',
   stale: 'Начнём заново: нажмите «Записаться».',
@@ -59,6 +62,10 @@ async function onMessage(msg, now) {
     const s = await repo.getBotSession(chatId);
     return s ? menu(chatId, await repo.getSalon(s.salonId)) : tg.sendMessage(chatId, T.needLink);
   }
+
+  // Согласие на рассылки: действует на все салоны, где клиент записывался через этот аккаунт.
+  if (/^\/stop\b/.test(text)) { await repo.setMarketingByTg(userId, false); return tg.sendMessage(chatId, T.stopped); }
+  if (/^\/resume\b/.test(text)) { await repo.setMarketingByTg(userId, true); return tg.sendMessage(chatId, T.resumed); }
 
   const s = await repo.getBotSession(chatId);
   if (!s) return tg.sendMessage(chatId, T.needLink);
@@ -182,7 +189,7 @@ async function onCallback(q, now) {
         clientId: client.id, source: 'bot',
       });
       await save('menu', {});
-      return show(`${T.booked}\n\n${summary(a, salon)}`, inline([[btn(T.my, 'my'), btn(T.again, 'book')]]));
+      return show(`${T.booked}\n\n${summary(a, salon)}\n\n<i>${T.consent}</i>`, inline([[btn(T.my, 'my'), btn(T.again, 'book')]]));
     } catch (e) {
       if (e?.status === 409) { await save('day', {}); return show(T.taken, dayKeyboard(salon, now)); }
       throw e;

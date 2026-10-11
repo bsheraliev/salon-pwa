@@ -132,6 +132,42 @@ export const MIGRATIONS = [
        )`,
     ],
   },
+  {
+    // S5: рассылки. У клиента — день рождения, согласие на рассылки и дата последней рассылки
+    // (лимит частоты). Рассылка — снимок получателей на момент создания, отправка пачками.
+    version: 3,
+    statements: [
+      `ALTER TABLE clients ADD COLUMN birthday TEXT NOT NULL DEFAULT ''`,
+      `ALTER TABLE clients ADD COLUMN marketing_ok INTEGER NOT NULL DEFAULT 1`,
+      `ALTER TABLE clients ADD COLUMN last_mailing_at TEXT NOT NULL DEFAULT ''`,
+      `CREATE TABLE IF NOT EXISTS mailings (
+         id           TEXT PRIMARY KEY,
+         salon_id     TEXT NOT NULL REFERENCES salons(id),
+         title        TEXT NOT NULL,
+         text         TEXT NOT NULL,
+         segment      TEXT NOT NULL DEFAULT '{}',
+         status       TEXT NOT NULL DEFAULT 'scheduled',
+         scheduled_at TEXT NOT NULL,
+         created_by   TEXT,
+         created_at   TEXT NOT NULL,
+         finished_at  TEXT NOT NULL DEFAULT '',
+         total        INTEGER NOT NULL DEFAULT 0,
+         sent         INTEGER NOT NULL DEFAULT 0,
+         skipped      INTEGER NOT NULL DEFAULT 0,
+         failed       INTEGER NOT NULL DEFAULT 0
+       )`,
+      `CREATE INDEX IF NOT EXISTS mailings_salon ON mailings(salon_id, created_at)`,
+      `CREATE TABLE IF NOT EXISTS mailing_items (
+         id         TEXT PRIMARY KEY,
+         mailing_id TEXT NOT NULL REFERENCES mailings(id),
+         client_id  TEXT NOT NULL REFERENCES clients(id),
+         status     TEXT NOT NULL DEFAULT 'pending',
+         reason     TEXT NOT NULL DEFAULT '',
+         sent_at    TEXT NOT NULL DEFAULT ''
+       )`,
+      `CREATE INDEX IF NOT EXISTS mailing_items_m ON mailing_items(mailing_id, status)`,
+    ],
+  },
 ];
 
 /** Применяет недостающие версии. Вызывается при старте сервера и в тестах. */
