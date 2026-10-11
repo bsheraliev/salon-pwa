@@ -26,7 +26,8 @@ const T = {
   confirmTitle: 'Проверьте запись:', confirm: 'Подтвердить', cancelFlow: 'Отмена',
   taken: 'Это время только что заняли. Выберите другое.',
   booked: 'Вы записаны!', cancelled: 'Запись отменена.', notYours: 'Эта запись не ваша.',
-  noAppts: 'Ближайших записей нет.', cancelBtn: 'Отменить',
+  noAppts: 'Ближайших записей нет.', cancelBtn: 'Отменить', moveBtn: 'Перенести',
+  moveDay: 'На какой день перенести?', moved: 'Запись перенесена.',
   stale: 'Начнём заново: нажмите «Записаться».',
 };
 const WD = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
@@ -102,7 +103,7 @@ async function onCallback(q, now) {
   if (data === 'book') {
     const services = await repo.listServices(salon.id);
     if (!services.length) return show(T.noServices, menuKeyboard());
-    await save('svc', {});
+    await save('svc', { moveId: undefined, staffId: undefined, day: undefined });
     return show(T.pickService, inline([
       ...services.map((sv) => [btn(`${sv.name} · ${sv.durationMin} мин · ${sv.price} сом.`, `svc:${sv.id}`)]),
       [btn(T.toMenu, 'menu')],
@@ -141,6 +142,19 @@ async function onCallback(q, now) {
     const groups = await slotsFor(salon, { ...s.data, staffId }, s.data.day, now);
     const slot = groups[0]?.slots.find((x) => x.min === Number(minStr));
     if (!slot) return show(T.taken, dayKeyboard(salon, now));
+    if (s.data.moveId) {
+      // Перенос своей записи: тот же мастер и услуга, новое время.
+      const cur = await repo.getAppointment(salon.id, s.data.moveId);
+      if (!cur || cur.clientTgUser !== userId || cur.status !== 'booked') return show(T.stale, menuKeyboard());
+      try {
+        const moved = await repo.updateAppointment(salon.id, cur.id, { startsAt: slot.startsAt, endsAt: addMin(slot.startsAt, Math.round((Date.parse(cur.endsAt) - Date.parse(cur.startsAt)) / 60000)) });
+        await save('menu', { moveId: undefined });
+        return show(`${T.moved}\n\n${summary(moved, salon)}`, inline([[btn(T.my, 'my'), btn(T.toMenu, 'menu')]]));
+      } catch (e) {
+        if (e?.status === 409) return show(T.taken, dayKeyboard(salon, now));
+        throw e;
+      }
+    }
     const patch = { slotStaffId: staffId, startsAt: slot.startsAt };
     const known = await repo.findClientByTg(salon.id, userId);
     if (known) {
@@ -179,8 +193,19 @@ async function onCallback(q, now) {
     const client = await repo.findClientByTg(salon.id, userId);
     const list = client ? await repo.listUpcomingForClient(salon.id, client.id, now.toISOString()) : [];
     if (!list.length) return show(T.noAppts, menuKeyboard());
+    const label = (a) => `${fmtDay(utcToLocal(a.startsAt, salon.tz).day)} ${fmtTime(a.startsAt, salon.tz)}`;
     return show(list.map((a) => `• ${summary(a, salon)}`).join('\n\n'),
-      inline([...list.map((a) => [btn(`${T.cancelBtn} ${fmtDay(utcToLocal(a.startsAt, salon.tz).day)} ${fmtTime(a.startsAt, salon.tz)}`, `cancel:${a.id}`)]), [btn(T.toMenu, 'menu')]]));
+      inline([
+        ...list.map((a) => [btn(`${T.moveBtn} ${label(a)}`, `move:${a.id}`), btn(`${T.cancelBtn} ${label(a)}`, `cancel:${a.id}`)]),
+        [btn(T.toMenu, 'menu')],
+      ]));
+  }
+
+  if (data.startsWith('move:')) {
+    const a = await repo.getAppointment(salon.id, data.slice(5));
+    if (!a || a.clientTgUser !== userId || a.status !== 'booked') return show(T.notYours, menuKeyboard());
+    await save('day', { moveId: a.id, serviceId: a.serviceId, staffId: a.staffId });
+    return show(T.moveDay, dayKeyboard(salon, now));
   }
 
   if (data.startsWith('cancel:')) {
