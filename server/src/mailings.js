@@ -7,6 +7,7 @@
 import * as repo from './repo.js';
 import * as tg from './telegram.js';
 import { config } from './config.js';
+import { texts } from './bot.js';
 
 export const BATCH = 20;
 
@@ -14,8 +15,6 @@ export const BATCH = 20;
 export function renderText(text, { name, salon }) {
   return String(text).replace(/\{name\}/g, name || '').replace(/\{salon\}/g, salon || '');
 }
-
-const FOOTER = '\n\nОтписаться от новостей салона: /stop';
 
 /** Один проход. Возвращает число отправленных. send подменяется в тестах. */
 export async function tickMailings(now = new Date(), send = tg.sendMessage) {
@@ -33,7 +32,7 @@ export async function tickMailings(now = new Date(), send = tg.sendMessage) {
         await repo.finishItem(m.id, it.id, 'skipped', `уже получал за ${config.mailingGapDays} дн.`);
         continue;
       }
-      const r = await send(it.tgChatId, tg.esc(renderText(m.text, { name: it.name, salon: salon.name })) + FOOTER);
+      const r = await send(it.tgChatId, `${tg.esc(renderText(m.text, { name: it.name, salon: salon.name }))}\n\n${texts(salon).unsubscribe}`);
       if (r?.ok) {
         await repo.finishItem(m.id, it.id, 'sent', '', nowIso);
         await repo.touchClientMailing(it.clientId, nowIso);

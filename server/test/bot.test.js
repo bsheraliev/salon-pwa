@@ -188,6 +188,20 @@ describe('сценарий записи', () => {
     expect(body.data.svg).toContain('<svg');
   });
 
+  it('салон на таджикском — бот отвечает по-таджикски', async () => {
+    const { registerSalon } = await import('./helpers.js');
+    const tj = await registerSalon(api, { salonName: 'Салони Нигина' });
+    await api('PATCH', '/api/salon', { lang: 'tg' }, tj.token);
+    const tjSalon = (await api('GET', '/api/salon', undefined, tj.token)).body.data;
+    await text(`/start ${tjSalon.slug}`, 555003);
+    expect(last().body.text).toContain('Чӣ кор кунем?');
+    expect(buttons().map((b) => b.text)).toEqual(['Қайд шудан', 'Қайдҳои ман']);
+    await press('book', 555003);
+    expect(last().body.text).toContain('ҳоло хизмат барои қайд нест');
+    await text('/stop', 555003);
+    expect(last().body.text).toContain('Хабарҳои салон дигар');
+  });
+
   it('любой мастер: слоты подписаны именем мастера', async () => {
     await press('book'); await press(`svc:${service.id}`); await press('staff:any'); await press(`day:${monday}`);
     const slots = buttons().filter((b) => b.callback_data.startsWith('slot:'));

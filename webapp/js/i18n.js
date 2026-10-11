@@ -109,11 +109,111 @@ const RU = {
   'lang.ru': 'Русский', 'lang.tg': 'Тоҷикӣ',
 };
 
-/** Таджикский — T-17 (спринт S3). Пока только то, в чём нет сомнений; остальное — русский. */
+/** Таджикский (T-17) — ЧЕРНОВИК перевода разработчика, до проверки носителем языка.
+    Ключа нет здесь — показывается русский. */
 const TG = {
-  'lang.ru': 'Русӣ', 'lang.tg': 'Тоҷикӣ',
-  'common.yes': 'Ҳа', 'common.no': 'Не',
+  'app.name': 'Қайд ба салон',
+  'nav.journal': 'Ҷадвал', 'nav.clients': 'Мизоҷон', 'nav.staff': 'Устоҳо', 'nav.services': 'Хизматҳо',
+  'nav.mailings': 'Хабарномаҳо', 'nav.reports': 'Ҳисоботҳо', 'nav.settings': 'Танзимот',
+  'net.online': 'шабака ҳаст', 'net.offline': 'офлайн',
+  'api.timeout': 'сервер ҷавоб надод', 'api.offline': 'бо сервер пайвастшавӣ нест',
+  'offline.cached': 'Бе пайвастшавӣ — маълумот аз соати {time}', 'offline.pending': 'дар навбат: {n}',
+  'offline.queued': 'Пайвастшавӣ нест — тағйирот ҳангоми пайдо шуданаш нигоҳ дошта мешавад',
+  'offline.synced': 'Тағйироти мавқуф фиристода шуд: {n}', 'offline.failed': 'Тағйироти мавқуф қабул нашуд: {error}',
+  'offline.noBooking': 'Қайди нав бе пайвастшавӣ ғайриимкон аст: вақтро сервер месанҷад',
+
+  'common.save': 'Нигоҳ доштан', 'common.cancel': 'Бекор кардан', 'common.close': 'Пӯшидан', 'common.add': 'Илова кардан',
+  'common.edit': 'Тағйир додан', 'common.delete': 'Нест кардан', 'common.loading': 'бор мешавад…', 'common.saved': 'Нигоҳ дошта шуд',
+  'common.empty': 'Ҳоло холӣ аст.', 'common.active': 'кор мекунад', 'common.inactive': 'кор намекунад',
+  'common.minutes': 'дақ.', 'common.currency': 'сомонӣ', 'common.required': 'майдони ҳатмӣ',
+  'common.name': 'Ном', 'common.phone': 'Телефон', 'common.note': 'Эзоҳ', 'common.yes': 'Ҳа', 'common.no': 'Не',
+
+  'login.title': 'Воридшавӣ', 'login.register': 'Салони нав', 'login.phone': 'Телефон', 'login.password': 'Рамз',
+  'login.submit': 'Ворид шудан', 'login.salonName': 'Номи салон', 'login.yourName': 'Номи шумо',
+  'login.create': 'Салон сохтан', 'login.hint': 'Телефон — логини шумо: нӯҳ рақам бе код ё бо +992.',
+  'login.regHint': 'Шумо соҳиби салон мешавед ва метавонед маъмурон ва устоҳоро илова кунед.',
+
+  'journal.today': 'Имрӯз', 'journal.new': 'Қайд', 'journal.dayOff': 'рӯзи истироҳат', 'journal.noSchedule': 'ҷадвал нест',
+  'journal.noStaff': 'Устоҳо ва хизматҳоро илова кунед — ҷадвал дар ин ҷо пайдо мешавад.',
+  'journal.hint': 'Барои қайд кардани мизоҷ ба ҷои холӣ дар сутуни усто пахш кунед.',
+  'journal.day': 'Рӯз', 'journal.week': 'Ҳафта', 'journal.allStaff': 'Ҳамаи устоҳо',
+
+  'clients.title': 'Мизоҷон', 'clients.search': 'Ном ё телефон', 'clients.new': 'Мизоҷи нав', 'clients.edit': 'Мизоҷ',
+  'clients.visits': 'ташрифҳо', 'clients.lastVisit': 'охирин', 'clients.history': 'Таърихи ташрифҳо',
+  'clients.noVisits': 'Ҳоло ташриф набуд.', 'clients.book': 'Қайд кардан', 'clients.notFound': 'Касе ёфт нашуд.',
+  'clients.empty': 'Мизоҷон пас аз қайди аввал худашон дар ин ҷо пайдо мешаванд. Дастӣ ҳам илова кардан мумкин.',
+  'clients.birthday': 'Рӯзи таваллуд', 'clients.marketing': 'Ба гирифтани хабарҳои салон дар Telegram розӣ аст',
+  'clients.tg': 'Telegram пайваст аст', 'clients.noTg': 'Telegram пайваст нест — хабарномаҳо ва хотиррасониҳо намерасанд',
+
+  'appt.new': 'Қайди нав', 'appt.service': 'Хизмат', 'appt.staff': 'Усто', 'appt.anyStaff': '— ҳар усто —',
+  'appt.date': 'Сана', 'appt.time': 'Вақт', 'appt.client': 'Мизоҷ', 'appt.clientName': 'Номи мизоҷ',
+  'appt.clientPhone': 'Телефони мизоҷ', 'appt.noSlots': 'Дар ин рӯз вақти холӣ нест.',
+  'appt.noServices': 'Аввал ҳадди ақал як хизмат илова кунед.', 'appt.pickSlot': 'Вақтро интихоб кунед',
+  'appt.slotTaken': 'Ин вақт дастнорас аст — дигареро интихоб кунед.', 'appt.created': 'Қайд сохта шуд',
+  'appt.busy': 'Ин вақт аллакай банд аст — дигареро интихоб кунед.', 'appt.details': 'Қайд', 'appt.price': 'Нарх',
+  'appt.status': 'Ҳолат', 'appt.markDone': 'Омад', 'appt.markNoShow': 'Наомад', 'appt.cancel': 'Қайдро бекор кардан',
+  'appt.restore': 'Ба қайд баргардонидан', 'appt.cancelConfirm': 'Ин қайдро бекор кунем?', 'appt.move': 'Гузаронидан',
+  'appt.moved': 'Қайд гузаронида шуд', 'appt.saveNote': 'Эзоҳро нигоҳ доштан',
+
+  'status.booked': 'Қайд шуда', 'status.done': 'Омад', 'status.no_show': 'Наомад', 'status.cancelled': 'Бекор шуда',
+
+  'staff.title': 'Устоҳо', 'staff.new': 'Устои нав', 'staff.edit': 'Усто', 'staff.color': 'Ранг дар ҷадвал',
+  'staff.schedule': 'Ҷадвали кор', 'staff.scheduleOf': 'Ҷадвали кор: {name}', 'staff.works': 'кор мекунад',
+  'staff.daysOff': 'Рӯзҳои истироҳат (90 рӯзи наздик)', 'staff.addDayOff': 'Рӯзи истироҳат илова кардан',
+  'staff.noSchedule': 'ҷадвал муайян нашудааст', 'staff.showInactive': 'нишон додани аз кор рафтагон',
+  'staff.activeHint': 'Агар усто дигар кор накунад, қайдро бардоред: ӯ аз ҷадвал ва қайд нопадид мешавад.',
+  'staff.reason': 'Сабаб', 'staff.noDaysOff': 'Рӯзи истироҳат қайд нашудааст.',
+
   'wd.1': 'Дш', 'wd.2': 'Сш', 'wd.3': 'Чш', 'wd.4': 'Пш', 'wd.5': 'Ҷм', 'wd.6': 'Шб', 'wd.0': 'Яш',
+
+  'services.title': 'Хизматҳо', 'services.new': 'Хизмати нав', 'services.edit': 'Хизмат',
+  'services.duration': 'Давомнокӣ, дақ.', 'services.price': 'Нарх, сомонӣ', 'services.showInactive': 'нишон додани пинҳоншудаҳо',
+  'services.activeHint': 'Хизмати пинҳоншуда ҳангоми қайд пешниҳод намешавад, аммо дар қайдҳои кӯҳна мемонад.',
+
+  'mail.title': 'Хабарномаҳо', 'mail.new': 'Хабарномаи нав', 'mail.empty': 'Ҳоло хабарнома набуд.',
+  'mail.gapHint': 'Танҳо ба мизоҷони дорои Telegram ва розигӣ мераванд; ба як мизоҷ — на бештар аз як бор дар {n} рӯз.',
+  'mail.name': 'Ном (барои худ)', 'mail.segment': 'Ба кӣ', 'mail.text': 'Матни паём',
+  'mail.textHint': 'Ивазкуниҳо: {name} — номи мизоҷ, {salon} — номи салон. Дар поёни паём худаш «Даст кашидан: /stop» илова мешавад.',
+  'mail.seg.all': 'Ҳамаи мизоҷони дорои Telegram', 'mail.seg.inactive': 'Кайҳо наомадаанд', 'mail.seg.inactiveN': '{n}+ рӯз наомадаанд',
+  'mail.seg.birthday': 'Зодрӯздорон', 'mail.seg.birthdayN': 'зодрӯздорон дар {n} рӯзи наздик', 'mail.seg.service': 'Хизмат гирифтаанд',
+  'mail.days': 'Наомадаанд, рӯз', 'mail.within': 'Зодрӯз дар рӯзҳои наздик', 'mail.count': 'Ҳисоби гирандагон',
+  'mail.countOut': 'Мегиранд: {n}', 'mail.later': 'Дертар фиристодан', 'mail.when': 'Кай', 'mail.send': 'Фиристодан',
+  'mail.confirm': 'Хабарномаро фиристем? То пурра рафтанаш бекор кардан мумкин.',
+  'mail.created': 'Хабарнома ба навбат гузошта шуд: гирандагон {n}', 'mail.cancel': 'Хабарномаро боздоштан',
+  'mail.cancelConfirm': 'Боздорем? Касе ки ҳанӯз нагирифтааст — намегирад.', 'mail.recipients': 'Гирандагон',
+  'mail.counts': 'фиристода шуд {sent} · гузашта {skipped} · хато {failed} · ҳамагӣ {total}',
+  'mail.status.scheduled': 'Дар навбат', 'mail.status.sending': 'Фиристода мешавад', 'mail.status.done': 'Фиристода шуд', 'mail.status.cancelled': 'Боздошта шуд',
+  'mail.item.pending': 'интизор', 'mail.item.sent': 'фиристода шуд', 'mail.item.skipped': 'гузашт', 'mail.item.failed': 'хато',
+
+  'rep.title': 'Ҳисоботҳо', 'rep.week': 'Ҳафта', 'rep.month': 'Моҳ', 'rep.prevMonth': 'Моҳи гузашта',
+  'rep.load': 'Сарборӣ', 'rep.revenue': 'Даромад', 'rep.noShow': 'Наомадаҳо', 'rep.return': 'Бозгашт',
+  'rep.appointments': 'Қайдҳо', 'rep.done': 'Омаданд', 'rep.cancelled': 'Бекоршуда', 'rep.bookedShort': 'интизор', 'rep.h': 'с',
+  'rep.doneN': 'ташрифҳои анҷомёфта: {n}', 'rep.noShowN': 'наомаданд: {n}',
+  'rep.clientsN': 'мизоҷон {all}: баргаштанд {back}, нав {fresh}', 'rep.sources': 'тавассути барнома {app}, тавассути бот {bot}',
+  'rep.hint': 'Сарборӣ — соатҳои банд (омаданд + қайд шуда) нисбат ба соатҳои корӣ аз рӯи ҷадвал дар давра. Даромад — аз рӯи ташрифҳои анҷомёфта, бо нархи хизмат дар лаҳзаи қайд. Бозгашт — ҳиссаи мизоҷони давра, ки ташрифи аввалашон пештар буд.',
+
+  'settings.title': 'Танзимот', 'settings.salon': 'Салон', 'settings.salonName': 'Ном', 'settings.address': 'Суроға',
+  'settings.tz': 'Минтақаи вақт', 'settings.slotStep': 'Қадами ҷадвали қайд, дақ.', 'settings.lang': 'Забон',
+  'settings.users': 'Корбарон', 'settings.newUser': 'Корбари нав', 'settings.role': 'Нақш',
+  'settings.linkStaff': 'Корти усто', 'settings.noLink': '— пайваст накардан —',
+  'settings.usersHint': 'Маъмур ҷадвал ва маълумотномаҳоро пеш мебарад, усто ҷадвалро мебинад.',
+  'settings.server': 'Сервер', 'settings.serverHint': 'Холӣ — ҳамон суроғае, ки барнома аз он кушода шудааст.',
+  'settings.check': 'Санҷиши пайвастшавӣ', 'settings.account': 'Шумо ворид шудаед ҳамчун', 'settings.logout': 'Баромадан',
+  'settings.version': 'Версияи барнома', 'settings.disabled': 'хомӯш',
+  'settings.telegram': 'Қайд тавассути Telegram', 'settings.botLink': 'Пайванд барои мизоҷон',
+  'settings.copy': 'Нусхабардорӣ', 'settings.copied': 'Нусха шуд',
+  'settings.slug': 'Номи салон дар пайванд', 'settings.slugHint': 'Ҳарфҳои лотинӣ, рақамҳо ва дефис. Иваз кунед — пайвандҳои кӯҳна кор намекунанд.',
+  'settings.reminders': 'Ба мизоҷон дар Telegram як рӯз ва ду соат пеш хотиррасон кардан',
+  'settings.botHint': 'Ин пайвандро ба мизоҷон диҳед: дар шабакаҳои иҷтимоӣ, визитка, QR-код. Мизоҷ онро кушода, якбора ба қайди салони шумо меафтад.',
+  'settings.botOff': 'Бот пайваст нест. Барои қайди мизоҷон тавассути Telegram соҳиби хидмат токени ботро дар сервер муайян мекунад.',
+  'settings.qr': 'QR-код барои чоп', 'settings.qrDownload': 'Боргирии QR (SVG)',
+  'settings.plan': 'Тариф', 'settings.planFree': 'Ройгон — як устои корӣ, бе хабарномаҳо',
+  'settings.planPro': 'Про — бе маҳдудият', 'settings.planHint': 'Тарифро соҳиби хидмат иваз мекунад.',
+  'settings.backup': 'Нусхаи эҳтиётӣ', 'settings.backupHint': 'Ҳамаи маълумоти салон дар як файл: устоҳо, хизматҳо, мизоҷон, қайдҳо. Танҳо соҳиб.',
+  'settings.download': 'Боргирии нусха (JSON)', 'settings.policy': 'Сиёсати коркарди маълумот',
+
+  'role.owner': 'Соҳиб', 'role.admin': 'Маъмур', 'role.master': 'Усто',
+  'lang.ru': 'Русӣ', 'lang.tg': 'Тоҷикӣ',
 };
 
 const DICT = { ru: RU, tg: TG };
