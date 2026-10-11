@@ -39,6 +39,8 @@ export const SCHEMAS = {
     tz:          { type: 'string', required: false, max: 64 },
     lang:        { type: 'string', required: false, oneOf: LANGS },
     slotStepMin: { type: 'number', required: false, oneOf: SLOT_STEPS },
+    slug:        { type: 'string', required: false, max: 40 },     // имя салона в ссылке записи
+    reminders:   { type: 'boolean', required: false },             // напоминания клиентам в Telegram
   },
   user: {
     name:     { type: 'string', required: true, max: 120 },

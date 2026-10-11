@@ -13,6 +13,9 @@ import { authRouter } from './routes/auth.js';
 import { salonRouter } from './routes/salon.js';
 import { catalogRouter } from './routes/catalog.js';
 import { bookingRouter } from './routes/booking.js';
+import { telegramRouter } from './routes/telegram.js';
+import * as tg from './telegram.js';
+import { tickReminders } from './reminders.js';
 
 export function createApp() {
   const app = express();
@@ -36,6 +39,7 @@ export function createApp() {
   });
 
   app.use('/api/auth', authRouter);
+  app.use('/api/telegram', telegramRouter);
   app.use('/api', salonRouter);
   app.use('/api', catalogRouter);
   app.use('/api', bookingRouter);
@@ -61,6 +65,15 @@ const isMain = !!process.argv[1] && path.resolve(process.argv[1]) === fileURLToP
 if (isMain) {
   await db.initSchema();
   await repo.purgeSessions();
+  await repo.ensureSlugs();
+  if (tg.botConfigured()) {
+    const me = await tg.getMe();
+    const hooked = await tg.setupWebhook();
+    console.log(`[bot] @${me?.username || '?'} · webhook: ${hooked ? config.publicUrl : 'не поставлен (нет PUBLIC_URL)'}`);
+    setInterval(() => tickReminders().catch((e) => console.error('[reminders]', e)), 60_000);
+  } else {
+    console.log('[bot] не настроен (нет BOT_TOKEN) — запись только через приложение');
+  }
   createApp().listen(config.port, () => {
     console.log(`[api] http://localhost:${config.port} · БД: ${db.kind} · PWA: ${config.webappDir}`);
   });

@@ -28,6 +28,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }   /* иначе display:block у .field и .row перебивает атрибут */
 
 body {
   margin: 0;

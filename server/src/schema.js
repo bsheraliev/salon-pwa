@@ -109,6 +109,29 @@ export const MIGRATIONS = [
          ON appointments(staff_id, starts_at) WHERE status <> 'cancelled'`,
     ],
   },
+  {
+    // S4: Telegram-бот записи. slug — имя салона в ссылке; у клиента — связь с Telegram;
+    // у записи — отметки отправленных напоминаний; bot_sessions — где в диалоге каждый чат.
+    version: 2,
+    statements: [
+      `ALTER TABLE salons ADD COLUMN slug TEXT`,
+      `ALTER TABLE salons ADD COLUMN reminders INTEGER NOT NULL DEFAULT 1`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS salons_slug ON salons(slug)`,
+      `ALTER TABLE clients ADD COLUMN tg_user_id TEXT NOT NULL DEFAULT ''`,
+      `ALTER TABLE clients ADD COLUMN tg_chat_id TEXT NOT NULL DEFAULT ''`,
+      `CREATE INDEX IF NOT EXISTS clients_tg ON clients(salon_id, tg_user_id)`,
+      `ALTER TABLE appointments ADD COLUMN reminded24 INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE appointments ADD COLUMN reminded2 INTEGER NOT NULL DEFAULT 0`,
+      `CREATE TABLE IF NOT EXISTS bot_sessions (
+         chat_id    TEXT PRIMARY KEY,
+         salon_id   TEXT NOT NULL REFERENCES salons(id),
+         tg_user_id TEXT NOT NULL DEFAULT '',
+         state      TEXT NOT NULL DEFAULT 'menu',
+         data       TEXT NOT NULL DEFAULT '{}',
+         updated_at TEXT NOT NULL
+       )`,
+    ],
+  },
 ];
 
 /** Применяет недостающие версии. Вызывается при старте сервера и в тестах. */
