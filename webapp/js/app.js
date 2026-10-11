@@ -4,7 +4,8 @@
 
 import { store } from './store.js';
 import { t, setLang } from './i18n.js';
-import { apiGet, currentUser, currentSalon, clearSession } from './api.js';
+import { apiGet, currentUser, currentSalon, clearSession, outbox, replayOutbox } from './api.js';
+import { toast } from './ui.js';
 import { pageLogin } from './pages/login.js';
 import { pageJournal } from './pages/journal.js';
 import { pageClients } from './pages/clients.js';
@@ -74,9 +75,21 @@ const closeMenu = () => { $('#sidebar').classList.remove('open'); $('#scrim').hi
 
 function paintNet() {
   const b = $('#netBadge');
-  b.textContent = navigator.onLine ? t('net.online') : t('net.offline');
-  b.classList.toggle('online', navigator.onLine);
+  const n = outbox().length;
+  b.textContent = (navigator.onLine ? t('net.online') : t('net.offline')) + (n ? ` · ${t('offline.pending', { n })}` : '');
+  b.classList.toggle('online', navigator.onLine && !n);
+  b.classList.toggle('pending', n > 0);
 }
+
+/** Перерисовать текущую страницу (после прихода отложенных изменений). */
+const rerender = () => render(location.hash.slice(1) || 'journal');
+
+// Очередь отложенных правок: пробуем отправить при старте, при появлении сети и раз в полминуты.
+addEventListener('outbox:changed', paintNet);
+addEventListener('outbox:sent', (e) => { toast(t('offline.synced', { n: /** @type {CustomEvent} */ (e).detail.count }), 'ok'); rerender(); });
+addEventListener('outbox:failed', (e) => toast(t('offline.failed', { error: /** @type {CustomEvent} */ (e).detail.error }), 'err'));
+addEventListener('online', () => { paintNet(); replayOutbox(); });
+setInterval(() => { if (outbox().length && currentUser()) replayOutbox(); }, 30_000);
 
 /** Шапка и меню под текущий салон и язык. Вызывается после входа и после смены настроек. */
 export function refreshShell() {
@@ -116,6 +129,7 @@ function boot() {
   refreshShell();
   go(location.hash.slice(1) || 'journal');
   render(location.hash.slice(1) || 'journal');
+  replayOutbox();
 }
 
 async function start() {
@@ -125,7 +139,6 @@ async function start() {
   $('#burger').onclick = () => $('#sidebar').classList.contains('open') ? closeMenu() : openMenu();
   $('#scrim').onclick = closeMenu;
   addEventListener('hashchange', () => render(location.hash.slice(1) || 'journal'));
-  addEventListener('online', paintNet);
   addEventListener('offline', paintNet);
   addEventListener('auth:lost', showLogin);
   paintNet();

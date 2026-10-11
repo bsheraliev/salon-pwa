@@ -54,7 +54,10 @@ body {
   background: var(--surface-2); color: var(--muted); white-space: nowrap;
 }
 .badge.online { color: var(--ok); }
+.badge.pending { color: var(--warn); }
 .badge:empty { display: none; }
+.offline-hint { margin: 0 0 10px; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--warn) 18%, var(--surface)); color: var(--warn); font-size: 13px; }
+.j-appt.pending { outline: 2px dashed var(--warn); outline-offset: -2px; }
 
 /* Меню */
 .sidebar {

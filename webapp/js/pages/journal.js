@@ -4,7 +4,7 @@
    и переносом. Все минуты приходят с сервера уже в зоне салона — здесь ничего не пересчитываем. */
 
 import { t } from '../i18n.js';
-import { apiGet, apiPost, apiPatch } from '../api.js';
+import { apiGet, apiPost, apiPatch, apiPatchQueued, applyOutbox } from '../api.js';
 import { esc, modal, toast, field, fmtMin, fmtDayLong, fmtTime, dayOf, fmtMoney, todayStr, addDays, confirmDialog } from '../ui.js';
 
 const PX = 1;                 // пикселей на минуту: час = 60px
@@ -18,6 +18,24 @@ let weekStaff = '';           // '' — все мастера
 const weekdayOf = (d) => { const [y, m, dd] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd)).getUTCDay(); };
 /** Понедельник недели, в которую входит дата. */
 const mondayOf = (d) => addDays(d, -((weekdayOf(d) + 6) % 7));
+
+/** Какие дни уже подгружены в кэш для работы без сети (в пределах этой вкладки). */
+const prefetched = new Set();
+/** Тихо подгружаем соседние дни и справочники: без сети журнал будет листаться на неделю вперёд. */
+function prefetchAround(d) {
+  const want = [];
+  for (let i = -1; i <= 7; i++) { const x = addDays(d, i); if (!prefetched.has(x)) { prefetched.add(x); want.push(`/api/appointments?date=${x}`); } }
+  if (!prefetched.has('refs')) { prefetched.add('refs'); want.push('/api/staff', '/api/services', '/api/clients?q='); }
+  // По одному, с паузой: это фон, он не должен мешать основному запросу.
+  want.reduce((p, path) => p.then(() => apiGet(path)).then(() => new Promise((r) => setTimeout(r, 150))), Promise.resolve());
+}
+
+/** Записи, показанные последними: без сети карточка берёт данные отсюда. */
+let lastAppts = [];
+
+/** Подпись «данные на HH:MM», если ответ пришёл из кэша без сети. */
+const cachedHint = (cachedAt) => cachedAt
+  ? `<p class="offline-hint">${esc(t('offline.cached', { time: fmtTime(cachedAt) }))}</p>` : '';
 
 export function pageJournal() {
   const el = document.createElement('div');
@@ -59,7 +77,8 @@ export function pageJournal() {
     $('#dayTitle').textContent = fmtDayLong(day);
     const r = await apiGet(`/api/appointments?date=${day}`);
     if (!r.ok) { grid.innerHTML = `<p class="err">${esc(r.error)}</p>`; return; }
-    paintDay(r.data);
+    paintDay({ ...r.data, appointments: applyOutbox(r.data.appointments) }, r.cachedAt);
+    if (!r.cachedAt) prefetchAround(day);
   }
 
   /** Границы сетки: от самого раннего начала смены до самого позднего конца, с запасом под записи. */
@@ -87,7 +106,7 @@ export function pageJournal() {
     : `<div class="j-off" style="top:0;height:${H}px"></div>`;
 
   const apptHtml = (a, color, start, second) => `
-    <div class="j-appt st-${esc(a.status)}" data-id="${esc(a.id)}" title="${esc(a.clientName)} · ${esc(a.serviceName)} · ${esc(a.staffName)}"
+    <div class="j-appt st-${esc(a.status)}${a.pending ? ' pending' : ''}" data-id="${esc(a.id)}" title="${esc(a.clientName)} · ${esc(a.serviceName)} · ${esc(a.staffName)}"
          style="top:${(a.startMin - start) * PX}px;height:${Math.max(20, (a.endMin - a.startMin) * PX - 2)}px;--c:${esc(color || FALLBACK_COLOR)}">
       <b>${fmtMin(a.startMin)} ${esc(a.clientName)}</b><span>${esc(second)}</span>
     </div>`;
@@ -113,8 +132,9 @@ export function pageJournal() {
     });
   }
 
-  function paintDay(data) {
+  function paintDay(data, cachedAt = null) {
     const staff = data.staff;
+    lastAppts = data.appointments;
     if (!staff.length) return emptyState();
     const { start, end, H } = bounds(staff.map((s) => s.work).filter(Boolean), data.appointments);
 
@@ -129,7 +149,7 @@ export function pageJournal() {
         ${data.appointments.filter((a) => a.staffId === s.id).map((a) => apptHtml(a, s.color, start, a.serviceName)).join('')}
       </div>`).join('');
 
-    grid.innerHTML = `<p class="hint">${esc(t('journal.hint'))}</p>
+    grid.innerHTML = `${cachedHint(cachedAt)}<p class="hint">${esc(t('journal.hint'))}</p>
       <div class="journal" style="--cols:${staff.length}">${head}
         <div class="j-body" style="height:${H}px;--h:${60 * PX}px"><div class="j-times">${hoursHtml(start, end)}</div>${cols}</div>
       </div>`;
@@ -149,11 +169,12 @@ export function pageJournal() {
       .concat(r.data.staff.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`));
     wStaff.innerHTML = opts.join('');
     wStaff.value = r.data.staff.some((s) => s.id === weekStaff) ? weekStaff : '';
-    paintWeek(r.data);
+    paintWeek({ ...r.data, appointments: applyOutbox(r.data.appointments) }, r.cachedAt);
   }
 
-  function paintWeek(data) {
+  function paintWeek(data, cachedAt = null) {
     const staff = weekStaff ? data.staff.filter((s) => s.id === weekStaff) : data.staff;
+    lastAppts = data.appointments;
     if (!staff.length) return emptyState();
     const windows = data.days.flatMap((d) => staff.map((s) => d.work[s.id]).filter(Boolean));
     const { start, end, H } = bounds(windows, data.appointments);
@@ -170,7 +191,7 @@ export function pageJournal() {
           .map((a) => apptHtml(a, s.color, start, staff.length > 1 ? a.staffName : a.serviceName)).join('')}
       </div>`).join('')}</div>`).join('');
 
-    grid.innerHTML = `<p class="hint">${esc(t('journal.hint'))}</p>
+    grid.innerHTML = `${cachedHint(cachedAt)}<p class="hint">${esc(t('journal.hint'))}</p>
       <div class="journal week" style="--subs:${staff.length}">${head}
         <div class="w-body" style="height:${H}px;--h:${60 * PX}px"><div class="j-times">${hoursHtml(start, end)}</div>${days}</div>
       </div>`;
@@ -280,7 +301,9 @@ export async function openNew(preset, onSaved) {
     });
     button.disabled = false;
     if (!r.ok) {
-      if (r.status === 409) { showErr(t('appt.busy')); loadSlots(); } else showErr(r.error || '');
+      if (r.status === 409) { showErr(t('appt.busy')); loadSlots(); }
+      else if (r.status === 0) showErr(t('offline.noBooking'));
+      else showErr(r.error || '');
       return;
     }
     close();
@@ -290,11 +313,12 @@ export async function openNew(preset, onSaved) {
   }
 }
 
-/** Карточка записи: статусы, заметка, перенос. */
+/** Карточка записи: статусы, заметка, перенос. Без сети — из уже показанного журнала. */
 async function openDetails(id, onChange) {
   const r = await apiGet(`/api/appointments/${id}`);
-  if (!r.ok) return toast(r.error || '', 'err');
-  const a = r.data;
+  const local = lastAppts.find((x) => x.id === id);
+  if (!r.ok && !(r.status === 0 && local)) return toast(r.error || '', 'err');
+  const a = r.ok ? r.data : local;
 
   const body = document.createElement('div');
   body.innerHTML = `
@@ -313,10 +337,11 @@ async function openDetails(id, onChange) {
 
   const m = modal({ title: t('appt.details'), body, actions: [{ label: t('common.close') }] });
 
+  /** Статус и заметка без сети уходят в очередь; всё остальное (перенос) — только через сеть. */
   async function patch(p, okMsg) {
-    const res = await apiPatch(`/api/appointments/${a.id}`, p);
+    const res = await apiPatchQueued(`/api/appointments/${a.id}`, p);
     if (!res.ok) { err.textContent = res.status === 409 ? t('appt.busy') : res.error || ''; err.hidden = false; return false; }
-    toast(okMsg, 'ok');
+    toast(res.queued ? t('offline.queued') : okMsg, res.queued ? 'info' : 'ok');
     m.close();
     onChange();
     return true;

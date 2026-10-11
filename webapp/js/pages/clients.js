@@ -17,15 +17,19 @@ export function pageClients() {
       <button class="primary" id="add">+ ${esc(t('clients.new'))}</button>
     </div>
     <input id="q" class="search" placeholder="${esc(t('clients.search'))}" autocomplete="off" inputmode="search">
+    <p class="offline-hint" id="cached" hidden></p>
     <div class="card"><ul class="items clickable" id="list"></ul><p class="muted" id="empty" hidden></p></div>`;
 
   const list = /** @type {HTMLElement} */ (el.querySelector('#list'));
   const empty = /** @type {HTMLElement} */ (el.querySelector('#empty'));
+  const cached = /** @type {HTMLElement} */ (el.querySelector('#cached'));
   const q = /** @type {HTMLInputElement} */ (el.querySelector('#q'));
 
   async function load() {
     const r = await apiGet(`/api/clients?q=${encodeURIComponent(q.value.trim())}`);
     if (!r.ok) { list.innerHTML = `<li class="err">${esc(r.error)}</li>`; return; }
+    cached.hidden = !r.cachedAt;
+    if (r.cachedAt) cached.textContent = t('offline.cached', { time: fmtTime(r.cachedAt) });
     list.innerHTML = '';
     for (const c of r.data) {
       const li = document.createElement('li');
