@@ -38,6 +38,9 @@ export function pageSettings() {
       <p class="muted" id="tgStatus">${esc(t('common.loading'))}</p>
       <div id="tgBody" hidden>
         ${field(t('settings.botLink'), '<div class="row"><input id="botLink" readonly style="flex:1;min-width:200px"><button class="ghost" id="copyLink">' + esc(t('settings.copy')) + '</button></div>', t('settings.botHint'))}
+        <div class="field" id="qrField" hidden><span>${esc(t('settings.qr'))}</span>
+          <div class="row"><div class="qr" id="qrBox"></div><button class="ghost" id="qrDownload">${esc(t('settings.qrDownload'))}</button></div>
+        </div>
         ${field(t('settings.slug'), `<input id="sSlug" maxlength="40" pattern="[a-z0-9-]+" ${dis}>`, t('settings.slugHint'))}
         <label class="check"><input type="checkbox" id="sReminders" ${dis}> ${esc(t('settings.reminders'))}</label>
         ${canEdit ? `<div class="row" style="margin-top:10px"><button class="primary" id="saveTg">${esc(t('common.save'))}</button><span class="err" id="tgErr" hidden></span></div>` : ''}
@@ -79,6 +82,22 @@ export function pageSettings() {
     $('#botLink').closest('.field').hidden = !s.botLink;
     $('#sSlug').value = s.slug || '';
     $('#sReminders').checked = !!s.reminders;
+    $('#qrField').hidden = true;
+    if (s.botLink) {
+      const q = await apiGet('/api/salon/qr');
+      if (q.ok) {
+        $('#qrBox').innerHTML = q.data.svg;          // SVG с нашего же сервера
+        $('#qrField').hidden = false;
+        $('#qrDownload').onclick = () => {
+          const blob = new Blob([q.data.svg], { type: 'image/svg+xml' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `qr-${s.slug || 'salon'}.svg`;
+          a.click();
+          URL.revokeObjectURL(a.href);
+        };
+      }
+    }
   }
   loadTelegram();
   $('#copyLink').onclick = async () => {

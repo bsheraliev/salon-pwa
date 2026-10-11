@@ -158,6 +158,36 @@ describe('сценарий записи', () => {
     expect(last().body.text).toContain('не ваша');
   });
 
+  it('перенос своей записи: день → время → перенесена; занятое — отказ', async () => {
+    await press('my');
+    const moveBtn = buttons().find((b) => b.callback_data.startsWith('move:'));
+    expect(moveBtn).toBeTruthy();
+    const id = moveBtn.callback_data.slice(5);
+    await press(`move:${id}`);
+    expect(last().body.text).toContain('перенести');
+    await press(`day:${monday}`);
+    const slots = buttons().filter((b) => b.callback_data.startsWith('slot:'));
+    expect(slots.some((b) => b.text === '14:00')).toBe(true);
+    // занятое чужой записью время: ставим запись через API на 15:00 и пробуем туда
+    const busy = localToUtc(monday, 900, 'Asia/Dushanbe');
+    expect((await api('POST', '/api/appointments', { staffId: staff.id, serviceId: service.id, startsAt: busy, clientName: 'Кто-то' }, t)).status).toBe(201);
+    await press(`slot:${staff.id}:900`);
+    expect(last().body.text).toContain('заняли');
+    await press(`day:${monday}`);
+    await press(`slot:${staff.id}:840`);
+    expect(last().body.text).toContain('перенесена');
+    const a = (await api('GET', `/api/appointments/${id}`, undefined, t)).body.data;
+    expect(a.startsAt).toBe(localToUtc(monday, 840, 'Asia/Dushanbe'));
+    expect(a.status).toBe('booked');
+  });
+
+  it('QR-код ссылки отдаётся как SVG', async () => {
+    const { status, body } = await api('GET', '/api/salon/qr', undefined, t);
+    expect(status).toBe(200);
+    expect(body.data.link).toContain('t.me/SalonTestBot?start=');
+    expect(body.data.svg).toContain('<svg');
+  });
+
   it('любой мастер: слоты подписаны именем мастера', async () => {
     await press('book'); await press(`svc:${service.id}`); await press('staff:any'); await press(`day:${monday}`);
     const slots = buttons().filter((b) => b.callback_data.startsWith('slot:'));
