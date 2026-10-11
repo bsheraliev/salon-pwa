@@ -5,7 +5,7 @@ import { Router } from 'express';
 import { validate, normPhone, fmtMin, ok } from '../../../contracts/index.js';
 import * as repo from '../repo.js';
 import { requireAuth, httpError } from '../auth.js';
-import { isValidDay, localToUtc, weekdayOf, todayIn, utcToLocal } from '../tz.js';
+import { isValidDay, localToUtc, weekdayOf, todayIn, utcToLocal, addDays } from '../tz.js';
 import { freeSlots, ceilToStep } from '../slots.js';
 
 export const bookingRouter = Router();
@@ -99,6 +99,40 @@ bookingRouter.get('/appointments', wrap(async (req, res) => {
     staff: staffList.filter((s) => s.active || list.some((a) => a.staffId === s.id))
       .map((s) => ({ id: s.id, name: s.name, color: s.color, active: s.active, work: windows[s.id] })),
     appointments: list.map((a) => ({ ...a, startMin: minutesFrom(from, a.startsAt), endMin: minutesFrom(from, a.endsAt) })),
+  }));
+}));
+
+/**
+ * Неделя журнала: ?start=ГГГГ-ММ-ДД[&staffId=…] — семь дней с указанного. Для каждого дня —
+ * рабочие окна мастеров; записи — с днём и минутами от полуночи этого дня.
+ */
+bookingRouter.get('/journal/week', wrap(async (req, res) => {
+  const salon = await repo.getSalon(req.user.salonId);
+  const start = String(req.query.start || todayIn(salon.tz));
+  if (!isValidDay(start)) throw httpError(400, 'start: нужна дата ГГГГ-ММ-ДД');
+  const staffId = req.query.staffId ? String(req.query.staffId) : null;
+
+  const staffList = await repo.listStaff(salon.id, { includeInactive: true });
+  const days = [];
+  for (let i = 0; i < 7; i++) {
+    const date = addDays(start, i);
+    days.push({ date, from: localToUtc(date, 0, salon.tz), work: await workWindows(salon.id, date, staffList) });
+  }
+  const from = days[0].from;
+  const to = localToUtc(addDays(start, 7), 0, salon.tz);
+  const list = await repo.listAppointments(salon.id, { from, to, staffId });
+
+  const appointments = list.map((a) => {
+    const day = utcToLocal(a.startsAt, salon.tz).day;
+    const d = days.find((x) => x.date === day) || days[0];
+    return { ...a, day, startMin: minutesFrom(d.from, a.startsAt), endMin: minutesFrom(d.from, a.endsAt) };
+  });
+  res.json(ok({
+    start, end: addDays(start, 6), slotStepMin: salon.slotStepMin,
+    staff: staffList.filter((s) => s.active || appointments.some((a) => a.staffId === s.id))
+      .map((s) => ({ id: s.id, name: s.name, color: s.color, active: s.active })),
+    days: days.map((d) => ({ date: d.date, work: d.work })),
+    appointments,
   }));
 }));
 

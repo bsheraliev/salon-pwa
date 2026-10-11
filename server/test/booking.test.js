@@ -2,7 +2,7 @@
 /* Главный инвариант продукта: двойная запись невозможна. Плюс слоты, журнал, статусы, перенос. */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { boot, seedSalon, futureDay } from './helpers.js';
-import { localToUtc } from '../src/tz.js';
+import { localToUtc, addDays } from '../src/tz.js';
 
 const TZ = 'Asia/Dushanbe';
 let api, close, t, staff, service;
@@ -138,5 +138,45 @@ describe('создание записи', () => {
     const { body } = await api('GET', `/api/clients/${first.clientId}`, undefined, t);
     expect(body.data.name).toBe('Нигора');
     expect(body.data.visits.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('поиск клиентов отдаёт число визитов и последний визит (отменённые не считаются)', async () => {
+    const list = (await api('GET', '/api/clients?q=ниго', undefined, t)).body.data;
+    const nigora = list.find((c) => c.id === first.clientId);
+    expect(nigora.visits).toBeGreaterThanOrEqual(1);
+    expect(nigora.lastVisit).toBeTruthy();
+    const detail = (await api('GET', `/api/clients/${first.clientId}`, undefined, t)).body.data;
+    expect(nigora.visits).toBe(detail.visits.filter((v) => v.status !== 'cancelled').length);
+    expect(nigora.lastVisit).toBe(detail.visits.filter((v) => v.status !== 'cancelled').map((v) => v.startsAt).sort().at(-1));
+  });
+});
+
+describe('неделя журнала', () => {
+  it('семь дней с понедельника: окна мастера по дням, записи с днём и минутами', async () => {
+    const { status, body } = await api('GET', `/api/journal/week?start=${monday}`, undefined, t);
+    expect(status).toBe(200);
+    expect(body.data.days).toHaveLength(7);
+    expect(body.data.days[0].date).toBe(monday);
+    expect(body.data.days[6].date).toBe(addDays(monday, 6));
+    expect(body.data.days[0].work[staff.id]).toEqual({ startMin: 540, endMin: 1080 });
+    expect(body.data.days[6].work[staff.id]).toBeNull();
+    const mondayAppts = body.data.appointments.filter((a) => a.day === monday);
+    expect(mondayAppts.length).toBeGreaterThanOrEqual(3);
+    expect(mondayAppts.every((a) => a.startMin >= 540 && a.endMin <= 1080)).toBe(true);
+    expect(body.data.staff.some((s) => s.id === staff.id)).toBe(true);
+  });
+
+  it('неделя может начинаться с любого дня; кривая дата — 400', async () => {
+    const wed = futureDay(3);
+    const { body } = await api('GET', `/api/journal/week?start=${wed}`, undefined, t);
+    expect(body.data.days[0].date).toBe(wed);
+    expect(body.data.days).toHaveLength(7);
+    expect((await api('GET', '/api/journal/week?start=2026-13-40', undefined, t)).status).toBe(400);
+  });
+
+  it('фильтр по мастеру отдаёт только его записи', async () => {
+    const other = (await api('POST', '/api/staff', { name: 'Другой мастер' }, t)).body.data;
+    const { body } = await api('GET', `/api/journal/week?start=${monday}&staffId=${other.id}`, undefined, t);
+    expect(body.data.appointments).toEqual([]);
   });
 });

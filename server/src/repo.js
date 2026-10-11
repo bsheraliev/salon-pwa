@@ -221,10 +221,16 @@ export const getClient = async (salonId, id) =>
 /** Строка для поиска: имя и телефон в нижнем регистре (JS знает кириллицу, SQLite — нет). */
 const searchKey = (name, phone) => `${name} ${phone}`.toLowerCase();
 
+/** Поиск по имени и телефону; в каждой строке — число визитов (без отменённых) и последний визит. */
 export async function searchClients(salonId, q = '', limit = 50) {
   const like = `%${String(q).trim().toLowerCase()}%`;
-  return (await db.all('SELECT * FROM clients WHERE salon_id = ? AND search LIKE ? ORDER BY name LIMIT ?',
-    [salonId, like, limit])).map(toClient);
+  const rows = await db.all(`
+    SELECT c.*, COUNT(a.id) AS visits, MAX(a.starts_at) AS last_visit
+    FROM clients c
+    LEFT JOIN appointments a ON a.client_id = c.id AND a.status <> 'cancelled'
+    WHERE c.salon_id = ? AND c.search LIKE ?
+    GROUP BY c.id ORDER BY c.name LIMIT ?`, [salonId, like, limit]);
+  return rows.map((r) => ({ ...toClient(r), visits: Number(r.visits), lastVisit: r.last_visit || null }));
 }
 
 export async function createClient(salonId, { name, phone = '', note = '' }, t = db) {

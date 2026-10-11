@@ -7,9 +7,22 @@ import { config } from '../config.js';
 import * as db from '../db.js';
 import * as repo from '../repo.js';
 import { hashPassword, verifyPassword, newToken, tokenHash, requireAuth, httpError } from '../auth.js';
+import { makeLimiter } from '../ratelimit.js';
 
 export const authRouter = Router();
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+// Два счётчика: по телефону (защита конкретного аккаунта) и по адресу (защита от перебора
+// многих телефонов с одной машины — лимит выше, чтобы салон за общим Wi-Fi не страдал).
+const byPhone = makeLimiter({ max: config.loginMaxAttempts, blockMs: config.loginBlockMin * 60_000 });
+const byIp = makeLimiter({ max: config.loginMaxAttempts * 10, blockMs: config.loginBlockMin * 60_000 });
+const clientIp = (req) => String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim();
+
+function tooMany(res, seconds) {
+  res.set('Retry-After', String(seconds));
+  const min = Math.max(1, Math.ceil(seconds / 60));
+  return res.status(429).json(fail(`слишком много попыток входа — подождите ${min} мин`));
+}
 
 function check(schema, body) {
   const problems = validate(schema, body || {});
@@ -40,11 +53,19 @@ authRouter.post('/register', wrap(async (req, res) => {
 
 authRouter.post('/login', wrap(async (req, res) => {
   check('login', req.body);
-  const found = await repo.findUserByPhone(normPhone(req.body.phone));
+  const phone = normPhone(req.body.phone);
+  const ip = clientIp(req);
+  const wait = Math.max(byPhone.retryAfter(phone), byIp.retryAfter(ip));
+  if (wait) return tooMany(res, wait);
+
+  const found = await repo.findUserByPhone(phone);
   if (!found || !verifyPassword(req.body.password, found.passwordHash)) {
+    byPhone.fail(phone);
+    byIp.fail(ip);
     return res.status(401).json(fail('неверный телефон или пароль'));
   }
   if (!found.user.active) return res.status(401).json(fail('доступ отключён'));
+  byPhone.reset(phone);
   res.json(ok(await issue(found.user)));
 }));
 
