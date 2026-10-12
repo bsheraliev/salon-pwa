@@ -31,20 +31,20 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # pg_dump из образа postgres:17 — он умеет снимать копии и с более старых серверов.
+      # pg_dump из образа postgres:18: снимает копии с сервера своей версии и всех более старых (Neon создаёт базы 17 или 18).
       - name: Снять копию
         if: steps.check.outputs.ready == 'true'
         run: |
           STAMP=$(date -u +%Y-%m-%d)
           echo "STAMP=$STAMP" >> "$GITHUB_ENV"
-          docker run --rm -e DATABASE_URL postgres:17-alpine \
+          docker run --rm -e DATABASE_URL postgres:18-alpine \
             sh -c 'pg_dump "$DATABASE_URL" --no-owner --no-privileges --format=custom' > "salon-$STAMP.dump"
           test -s "salon-$STAMP.dump"
 
       - name: Проверить, что копия читается
         if: steps.check.outputs.ready == 'true'
         run: |
-          TABLES=$(docker run --rm -v "$PWD:/w" postgres:17-alpine pg_restore --list "/w/salon-$STAMP.dump" | grep -c "TABLE DATA")
+          TABLES=$(docker run --rm -v "$PWD:/w" postgres:18-alpine pg_restore --list "/w/salon-$STAMP.dump" | grep -c "TABLE DATA")
           echo "Таблиц с данными в копии: $TABLES"
           test "$TABLES" -ge 5
 
