@@ -8,6 +8,9 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
+/** На какой базе идут тесты: 'postgres' (CI, TEST_DATABASE_URL) или 'sqlite'. */
+export const DB_KIND = process.env.TEST_DATABASE_URL ? 'postgres' : 'sqlite';
+
 /** Поднимает приложение. name — имя файла теста, чтобы базы разных файлов не пересекались. */
 export async function boot(name) {
   const dbFile = path.join(here, `test-${name}.sqlite`);
@@ -15,10 +18,14 @@ export async function boot(name) {
   for (const f of files) rmSync(f, { force: true });
 
   // Переменные окружения выставляем ДО импорта: config читается на импорте.
+  // По умолчанию тесты идут на своей SQLite. Если задан TEST_DATABASE_URL (так делает CI) — на
+  // настоящем PostgreSQL: перед каждым файлом тестов схема сносится и создаётся заново.
+  const pgUrl = process.env.TEST_DATABASE_URL || '';
   process.env.SQLITE_PATH = dbFile;
-  delete process.env.DATABASE_URL;
+  if (pgUrl) process.env.DATABASE_URL = pgUrl; else delete process.env.DATABASE_URL;
 
   const db = await import('../src/db.js');
+  if (pgUrl) await db.exec('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await db.initSchema();
   const { createApp } = await import('../src/server.js');
   const server = createApp().listen(0);
