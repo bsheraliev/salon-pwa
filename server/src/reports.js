@@ -60,7 +60,8 @@ export async function buildReport(salon, fromDay, toDay) {
   }
 
   const total = (key) => perStaff.reduce((sum, r) => sum + (r[key] || 0), 0);
-  const bySource = { app: appts.filter((a) => a.source === 'app').length, bot: appts.filter((a) => a.source === 'bot').length };
+  // «бот» — всё, что клиент сделал сам в Telegram: диалог с ботом и приложение клиента (miniapp).
+  const bySource = { app: appts.filter((a) => a.source === 'app').length, bot: appts.filter((a) => a.source !== 'app').length };
 
   return {
     from: fromDay, to: toDay,

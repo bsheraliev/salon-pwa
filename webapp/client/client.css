@@ -1,0 +1,42 @@
+/* Приложение клиента в Telegram: цвета берём из темы Telegram, запасные — из основного приложения. */
+body.client {
+  padding: 0;
+  --bg: var(--tg-theme-bg-color, #120a0e);
+  --surface: var(--tg-theme-secondary-bg-color, #1c1218);
+  --text: var(--tg-theme-text-color, #f5eef1);
+  --muted: var(--tg-theme-hint-color, #b3a0a9);
+  --accent: var(--tg-theme-button-color, #e0457b);
+  --accent-text: var(--tg-theme-button-text-color, #ffffff);
+  --surface-2: color-mix(in srgb, var(--text) 10%, var(--bg));
+  --surface-3: color-mix(in srgb, var(--text) 18%, var(--bg));
+}
+.c-app { max-width: 560px; margin: 0 auto; padding: 16px 14px 40px; }
+.c-app h1 { font-size: 20px; margin: 0 0 2px; }
+.c-app h2 { font-size: 16px; margin: 18px 0 8px; }
+.c-sub { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
+.c-list { display: flex; flex-direction: column; gap: 8px; }
+.c-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  background: var(--surface); color: var(--text); border: 1px solid var(--surface-2);
+  border-radius: 12px; padding: 12px 14px; font: inherit; cursor: pointer;
+}
+.c-item:active { filter: brightness(1.15); }
+.c-item b { display: block; }
+.c-item small { color: var(--muted); }
+.c-item .grow { flex: 1; min-width: 0; }
+.c-days { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; }
+.c-day {
+  flex: none; min-width: 54px; text-align: center; background: var(--surface); color: var(--text);
+  border: 1px solid var(--surface-2); border-radius: 10px; padding: 6px 8px; font: inherit; cursor: pointer;
+}
+.c-day small { display: block; color: var(--muted); }
+.c-day.on { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+.c-day.on small { color: inherit; opacity: .85; }
+.c-back { background: none; border: 0; color: var(--accent); font: inherit; padding: 0 0 10px; cursor: pointer; }
+.c-card { background: var(--surface); border: 1px solid var(--surface-2); border-radius: 12px; padding: 14px; margin-bottom: 10px; }
+.c-card dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+.c-card dt { color: var(--muted); }
+.c-card dd { margin: 0; }
+.c-bonus { color: var(--accent); font-size: 14px; margin: 6px 0 0; }
+.c-appt { display: flex; align-items: center; gap: 10px; }
+.c-appt .grow { flex: 1; min-width: 0; }

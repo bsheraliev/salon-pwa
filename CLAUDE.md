@@ -54,6 +54,9 @@ npm run check
 Сервер превью без `--watch`: после правок в `server/` — `preview_stop` и снова `preview_start`.
 На localhost service worker работает «сначала сеть»; в проде — из кэша, обновление в фоне.
 Офлайн проверяется руками: `preview_stop` → обновить страницу → действие → `preview_start`.
+Приложение клиента (Mini App) без Telegram: `preview_start salon-tma` (порт 8211; нужен
+`server/.env.local` с `BOT_TOKEN=test-token`, `PORT=8211`, `SQLITE_PATH=<копия демо-базы>` — файл
+не в git), затем открыть ссылку из `node scripts/tma-link.js <имя салона>`.
 
 ## Где что
 | Что | Где |
@@ -67,6 +70,7 @@ npm run check
 | Данные | `server/src/repo.js` (весь SQL), `schema.js` (миграции v1–v4), `db.js` → `db.sqlite.js` / `db.pg.js` |
 | Время и слоты | `server/src/tz.js`, `slots.js`, `booking.js` (общий расчёт для API и бота) |
 | Бот | `server/src/telegram.js` (клиент Bot API, сеть подменяется в тестах), `bot.js` (сценарий и тексты), `reminders.js`, `slug.js` |
+| Приложение клиента в Telegram | `webapp/client/` (свой шелл и тексты), `server/src/routes/client.js`, `server/src/tma.js` (подпись initData), `scripts/tma-link.js` |
 | Рассылки и отчёты | `server/src/segments.js`, `mailings.js`, `reports.js` |
 | Пароли, сеансы, лимит входа | `server/src/auth.js`, `ratelimit.js` |
 | Тесты | `server/test/*.test.js` (`helpers.js` поднимает сервер на своей SQLite, салон сразу на тарифе pro) |

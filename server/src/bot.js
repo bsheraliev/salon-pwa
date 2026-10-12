@@ -36,7 +36,7 @@ export const TEXTS = {
     policy: 'Политика обработки данных', policyNoUrl: 'Политика обработки данных — в приложении салона (страница policy.html).',
     noAppts: 'Ближайших записей нет.', cancelBtn: 'Отменить', moveBtn: 'Перенести',
     moveDay: 'На какой день перенести?', moved: 'Запись перенесена.',
-    stale: 'Начнём заново: нажмите «Записаться».',
+    stale: 'Начнём заново: нажмите «Записаться».', openApp: 'Открыть приложение',
     remind24: 'Напоминаем: завтра у вас запись.', remind2: 'Напоминаем: через два часа у вас запись.',
     bonusThis: '🎁 Этот визит — бонусный, бесплатно.', bonusLeft: (n) => `До бесплатного визита осталось: ${n}.`,
     unsubscribe: 'Отписаться от новостей салона: /stop',
@@ -65,7 +65,7 @@ export const TEXTS = {
     policy: 'Сиёсати коркарди маълумот', policyNoUrl: 'Сиёсати коркарди маълумот — дар барномаи салон (саҳифаи policy.html).',
     noAppts: 'Қайдҳои наздик нест.', cancelBtn: 'Бекор кардан', moveBtn: 'Гузаронидан',
     moveDay: 'Ба кадом рӯз гузаронем?', moved: 'Қайд гузаронида шуд.',
-    stale: 'Аз нав сар мекунем: «Қайд шудан»-ро пахш кунед.',
+    stale: 'Аз нав сар мекунем: «Қайд шудан»-ро пахш кунед.', openApp: 'Кушодани барнома',
     remind24: 'Хотиррасон мекунем: пагоҳ шумо қайд доред.', remind2: 'Хотиррасон мекунем: пас аз ду соат шумо қайд доред.',
     bonusThis: '🎁 Ин ташриф — бонусӣ, ройгон.', bonusLeft: (n) => `То ташрифи ройгон монд: ${n}.`,
     unsubscribe: 'Аз хабарҳои салон даст кашидан: /stop',
@@ -154,7 +154,7 @@ async function onCallback(q, now) {
   const show = (text, extra) => (messageId ? tg.editMessage(chatId, messageId, text, extra) : tg.sendMessage(chatId, text, extra));
   const save = (state, patch = {}) => repo.setBotSession(chatId, { ...s, tgUserId: userId, state, data: { ...s.data, ...patch } });
 
-  if (data === 'menu') { await save('menu', {}); return show(L.menu(salon.name), menuKeyboard(L)); }
+  if (data === 'menu') { await save('menu', {}); return show(L.menu(salon.name), mainKeyboard(L, salon)); }
 
   if (data === 'book') {
     const services = await repo.listServices(salon.id);
@@ -279,7 +279,17 @@ async function onCallback(q, now) {
 // ───────── Помощники
 
 const menuKeyboard = (L) => inline([[btn(L.book, 'book'), btn(L.my, 'my')]]);
-const menu = (chatId, salon) => { const L = texts(salon); return tg.sendMessage(chatId, L.menu(salon.name), menuKeyboard(L)); };
+
+/** Главное меню. Если у сервера есть публичный адрес — ещё и кнопка приложения клиента (Mini App). */
+function mainKeyboard(L, salon) {
+  const rows = [[btn(L.book, 'book'), btn(L.my, 'my')]];
+  if (config.publicUrl && salon?.slug) {
+    const url = `${config.publicUrl.replace(/\/$/, '')}/client/?salon=${encodeURIComponent(salon.slug)}`;
+    rows.push([{ text: L.openApp, web_app: { url } }]);
+  }
+  return inline(rows);
+}
+const menu = (chatId, salon) => { const L = texts(salon); return tg.sendMessage(chatId, L.menu(salon.name), mainKeyboard(L, salon)); };
 
 function dayKeyboard(salon, now, L) {
   const today = todayIn(salon.tz, now);

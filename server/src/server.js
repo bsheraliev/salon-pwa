@@ -17,6 +17,7 @@ import { telegramRouter } from './routes/telegram.js';
 import { mailingsRouter } from './routes/mailings.js';
 import { reportsRouter } from './routes/reports.js';
 import { adminRouter } from './routes/admin.js';
+import { clientRouter } from './routes/client.js';
 import * as tg from './telegram.js';
 import { tickReminders } from './reminders.js';
 import { tickMailings } from './mailings.js';
@@ -45,6 +46,7 @@ export function createApp() {
   app.use('/api/auth', authRouter);
   app.use('/api/telegram', telegramRouter);
   app.use('/api/admin', adminRouter);          // до защищённых роутеров: у него свой токен, не сеанс
+  app.use('/api/client', clientRouter);        // приложение клиента в Telegram: вход по подписи initData
   app.use('/api', salonRouter);
   app.use('/api', catalogRouter);
   app.use('/api', bookingRouter);

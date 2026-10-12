@@ -63,6 +63,8 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;
 
+  if (url.pathname.includes('/client/')) return;   // приложение клиента в Telegram — всегда с сети
+
   if (url.pathname.startsWith('/api/')) {
     if (API_CACHEABLE.test(url.pathname)) e.respondWith(apiNetworkFirst(req));
     return;   // остальное API — только сеть, без вмешательства

@@ -101,6 +101,14 @@ export const SCHEMAS = {
     clientPhone: { type: 'string', required: false, max: 32 },
     note:        { type: 'string', required: false, max: 500 },
   },
+  /** Запись из приложения клиента в Telegram. Имя и телефон — только при первой записи. */
+  clientBooking: {
+    serviceId: { type: 'string', required: true,  max: 64 },
+    staffId:   { type: 'string', required: true,  max: 64 },
+    startsAt:  { type: 'string', required: true,  max: 32 },
+    name:      { type: 'string', required: false, max: 120 },
+    phone:     { type: 'string', required: false, max: 32 },
+  },
   appointmentPatch: {
     status:    { type: 'string', required: false, oneOf: STATUSES },
     note:      { type: 'string', required: false, max: 500 },
