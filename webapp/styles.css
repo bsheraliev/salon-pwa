@@ -28,6 +28,8 @@
 }
 
 * { box-sizing: border-box; }
+/* Страница никогда не шире экрана: иначе закреплённая шапка растягивается и её правый край уезжает. */
+html, body { max-width: 100%; overflow-x: hidden; }
 [hidden] { display: none !important; }   /* иначе display:block у .field и .row перебивает атрибут */
 
 body {
@@ -81,7 +83,7 @@ body {
 .scrim { position: fixed; inset: 56px 0 0 0; background: #0006; z-index: 15; }
 
 /* Содержимое */
-.page { padding: 16px 16px 60px; max-width: 1100px; margin: 0 auto; }
+.page { padding: 16px 16px 60px; max-width: 1100px; margin: 0 auto; overflow-wrap: anywhere; }
 .page h2 { margin: 0 0 4px; font-size: 20px; }
 .page .hint { color: var(--muted); margin: 0 0 12px; font-size: 13px; }
 
@@ -115,7 +117,9 @@ input:disabled, select:disabled { opacity: .6; }
 .field { display: block; margin-bottom: 10px; }
 .field > span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
 .field small { display: block; margin-top: 4px; }
-label.check { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; white-space: nowrap; }
+label.check { display: inline-flex; gap: 6px; align-items: flex-start; cursor: pointer; max-width: 100%; }
+label.check input { flex: none; margin-top: 3px; }
+.toolbar label.check { white-space: nowrap; align-items: center; }
 
 button { font: inherit; }
 button.primary {

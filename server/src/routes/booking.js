@@ -41,7 +41,7 @@ bookingRouter.get('/slots', wrap(async (req, res) => {
     if (!staffList.length) throw httpError(404, 'мастер не найден');
   }
 
-  res.json(ok(await freeSlotsFor(salon, service, staffList, day)));
+  res.json(ok(await freeSlotsFor(salon, service, staffList, day, new Date(), { pastDays: true })));
 }));
 
 /**

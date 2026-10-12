@@ -153,7 +153,10 @@ describe('запись', () => {
     expect(again.status).toBe(409);
     const night = await call('POST', `/api/client/${salon.slug}/appointments`, sign(USER), { serviceId: service.id, staffId: staff.id, startsAt: localToUtc(DAY, 180, TZ) });
     expect(night.status).toBe(409);
-    const past = await call('POST', `/api/client/${salon.slug}/appointments`, sign(USER), { serviceId: service.id, staffId: staff.id, startsAt: localToUtc(addDays(todayIn(TZ), -1), 600, TZ) });
+    // Прошедший РАБОЧИЙ день мастера (пн–сб): выходной отказал бы и так, по графику.
+    let pastDay = addDays(todayIn(TZ), -1);
+    while (weekdayOf(pastDay) === 0) pastDay = addDays(pastDay, -1);
+    const past = await call('POST', `/api/client/${salon.slug}/appointments`, sign(USER), { serviceId: service.id, staffId: staff.id, startsAt: localToUtc(pastDay, 600, TZ) });
     expect(past.status).toBe(409);
   });
 

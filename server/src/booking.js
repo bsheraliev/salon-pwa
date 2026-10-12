@@ -21,18 +21,24 @@ export async function workWindows(salonId, day, staffList) {
 
 /**
  * Свободные слоты на день для услуги у перечисленных мастеров.
- * Сегодня прошедшее время не предлагается.
+ * Сегодня прошедшее время не предлагается. Прошедшие дни закрыты целиком — иначе клиент мог
+ * записаться «на вчера» прямым запросом или кнопкой из старого сообщения бота. Журналу салона
+ * прошедшие дни нужны (визит вносят задним числом) — он передаёт `pastDays: true`.
+ * @param {{pastDays?: boolean}} [opts]
  * @returns {Promise<{staffId:string, staffName:string, slots:{min:number, time:string, startsAt:string}[]}[]>}
  */
-export async function freeSlotsFor(salon, service, staffList, day, now = new Date()) {
+export async function freeSlotsFor(salon, service, staffList, day, now = new Date(), opts = {}) {
   const dayFrom = localToUtc(day, 0, salon.tz);
   const dayTo = localToUtc(day, 1440, salon.tz);
   const windows = await workWindows(salon.id, day, staffList);
   const busy = await repo.listBusy(salon.id, dayFrom, dayTo);
 
   let notBeforeMin = -Infinity;
-  if (day === todayIn(salon.tz, now)) {
+  const today = todayIn(salon.tz, now);
+  if (day === today) {
     notBeforeMin = ceilToStep(utcToLocal(now.toISOString(), salon.tz).minutes, salon.slotStepMin);
+  } else if (day < today && !opts.pastDays) {
+    notBeforeMin = Infinity;
   }
 
   return staffList.map((s) => {
