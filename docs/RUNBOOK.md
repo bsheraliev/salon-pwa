@@ -29,7 +29,7 @@ npm run dev
 `[db] хранилище: postgres`, `/api/health` отвечает `db: postgres`, `npm test` при этом не трогать
 (тесты всегда на SQLite).
 
-## 3. Сервер на Render — владелец
+## 3. Сервер на Render — владелец (сделано 2026-10-12: https://salon-api-5pjf.onrender.com)
 1. https://dashboard.render.com → New → **Blueprint** → репозиторий `bsheraliev/salon-pwa`.
    Render прочитает `render.yaml` сам (сервис `salon-api`, free).
 2. Render спросит два значения: `DATABASE_URL` (строка Neon) и `BOT_TOKEN` (можно оставить пустым и
