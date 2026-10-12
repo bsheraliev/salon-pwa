@@ -31,6 +31,15 @@ export const config = {
   // Токен владельца сервиса для /api/admin (список салонов, смена тарифа). Пусто — раздел выключен.
   adminToken: process.env.ADMIN_TOKEN || '',
 
+  // Оплата тарифа «Про». Провайдер: '' (выключено, по умолчанию) | alif | dev (только локально).
+  // Цена за месяц в сомони — решение владельца сервиса; без неё оплата не включается.
+  paymentProvider: (process.env.PAYMENT_PROVIDER || '').toLowerCase(),
+  proPriceTjs: Math.max(0, Math.floor(Number(process.env.PRO_PRICE_TJS) || 0)),
+  alifToken: process.env.ALIF_TOKEN || '',
+  alifSecret: process.env.ALIF_SECRET || '',
+  alifApiBase: process.env.ALIF_API_BASE || 'https://api.alifpay.uz/v2',
+  alifCheckoutPath: process.env.ALIF_CHECKOUT_PATH || '/checkout',
+
   // Папка PWA, которую сервер отдаёт как статику (один сервис на Render = и API, и приложение).
   webappDir: path.resolve(serverDir, '..', 'webapp'),
 

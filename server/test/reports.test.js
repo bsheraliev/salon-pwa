@@ -120,6 +120,16 @@ describe('резервная копия и политика', () => {
     expect((await api('GET', '/api/salon/export', undefined, login.token)).status).toBe(403);
   });
 
+  it('без провайдера и цены оплата выключена, вебхук не принимает ничего', async () => {
+    const b = (await api('GET', '/api/billing', undefined, t)).body.data;
+    expect(b.enabled).toBe(false);
+    expect(b.provider).toBe('');
+    expect((await api('POST', '/api/billing/checkout', { months: 1 }, t)).status).toBe(404);
+    expect((await api('POST', '/api/billing/dev/pay/or_x', {}, t)).status).toBe(404);
+    const res = await fetch(base + '/api/webhooks/alif', { method: 'POST', headers: { 'content-type': 'application/json', signature: 'AAAA' }, body: '{"order_id":"x","status":"ok"}' });
+    expect(res.status).toBe(403);
+  });
+
   it('страница политики данных отдаётся без входа', async () => {
     const res = await fetch(base + '/policy.html');
     expect(res.status).toBe(200);

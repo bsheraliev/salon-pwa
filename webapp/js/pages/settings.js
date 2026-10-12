@@ -63,8 +63,9 @@ export function pageSettings() {
 
     <div class="card">
       <h3>${esc(t('settings.plan'))}</h3>
-      <p><b>${esc(salon.plan === 'pro' ? t('settings.planPro') : t('settings.planFree'))}</b></p>
-      <p class="muted">${esc(t('settings.planHint'))}</p>
+      <p><b>${esc(salon.plan === 'pro' ? t('settings.planPro') : t('settings.planFree'))}</b>${salon.plan === 'pro' && salon.planUntil ? ` · ${esc(t('settings.planUntil', { date: new Date(salon.planUntil).toLocaleDateString('ru-RU') }))}` : ''}</p>
+      <div id="billing"></div>
+      <p class="muted" id="planHint">${esc(t('settings.planHint'))}</p>
     </div>
 
     ${isOwner ? `<div class="card">
@@ -81,6 +82,38 @@ export function pageSettings() {
     </div>`;
 
   const $ = (s) => /** @type {HTMLInputElement} */ (el.querySelector(s));
+
+  // Оплата тарифа: появляется, только если владелец сервиса подключил провайдера и назначил цену.
+  async function loadBilling() {
+    const r = await apiGet('/api/billing');
+    if (!r.ok || !r.data.enabled) return;
+    const b = r.data;
+    $('#planHint').hidden = true;
+    const money = (n) => `${Number(n).toLocaleString('ru-RU')} ${t('common.currency')}`;
+    $('#billing').innerHTML = `
+      ${isOwner ? `<p class="muted">${esc(t('settings.payTitle'))}</p>
+        <div class="row">${b.months.map((m) => `<button class="ghost" data-months="${m}">${esc(t('settings.payMonths', { n: m, sum: money(b.price * m) }))}</button>`).join('')}</div>
+        <p class="err" id="payErr" hidden></p>` : ''}
+      ${b.orders.length ? `<h4>${esc(t('settings.orders'))}</h4><ul class="items">${b.orders.map((o) => `<li><span class="grow">${esc(new Date(o.createdAt).toLocaleDateString('ru-RU'))} · ${esc(t('settings.payMonths', { n: o.months, sum: money(o.amount) }))}</span><span class="status ml-${o.status === 'paid' ? 'done' : 'pending'}">${esc(t('settings.order.' + (o.status === 'paid' ? 'paid' : 'pending')))}</span></li>`).join('')}</ul>` : ''}`;
+    el.querySelectorAll('#billing [data-months]').forEach((btn) => {
+      /** @type {HTMLButtonElement} */ (btn).onclick = async () => {
+        const err = $('#payErr');
+        err.hidden = true;
+        /** @type {HTMLButtonElement} */ (btn).disabled = true;
+        const c = await apiPost('/api/billing/checkout', { months: Number(/** @type {HTMLElement} */ (btn).dataset.months) });
+        if (!c.ok) { /** @type {HTMLButtonElement} */ (btn).disabled = false; err.textContent = c.error || ''; err.hidden = false; return; }
+        if (!c.data.simulate) { toast(t('settings.payGo'), 'info'); location.href = c.data.url; return; }
+        // Локальная симуляция (PAYMENT_PROVIDER=dev): оплата «проходит» сразу.
+        const p = await apiPost(`/api/billing/dev/pay/${c.data.orderId}`, {});
+        if (!p.ok) { err.textContent = p.error || ''; err.hidden = false; return; }
+        store.set('salon', p.data);
+        toast(t('settings.payDone'), 'ok');
+        // @ts-ignore
+        window.go('settings');
+      };
+    });
+  }
+  if (canEdit) loadBilling();
 
   if (isOwner) {
     $('#backup').onclick = async () => {

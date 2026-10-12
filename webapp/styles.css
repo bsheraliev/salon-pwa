@@ -245,7 +245,7 @@ textarea { resize: vertical; min-height: 80px; }
 .props { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 12px; }
 .props dt { color: var(--muted); font-size: 13px; }
 .props dd { margin: 0; }
-.props a { color: var(--accent); }
+.props a, .page a, .doc a { color: var(--accent); }
 
 /* Модальное окно */
 .modal-back { position: fixed; inset: 0; background: #000a; z-index: 40; display: flex; align-items: flex-end; justify-content: center; }

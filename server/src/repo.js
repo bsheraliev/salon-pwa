@@ -22,14 +22,17 @@ export class ConflictError extends Error {
 
 // ───────────────────────── Салоны
 
+/** Действующий тариф: оплаченный «Про» с истёкшим сроком — снова free. Без срока — выдан вручную. */
+const planNow = (r) => (r.plan === 'pro' && r.plan_until && r.plan_until < new Date().toISOString() ? 'free' : (r.plan || 'free'));
+
 const toSalon = (r) => r && ({
   id: r.id, name: r.name, tz: r.tz, phone: r.phone, address: r.address, lang: r.lang,
   slotStepMin: Number(r.slot_step_min), slug: r.slug || '', reminders: r.reminders === undefined || !!Number(r.reminders),
-  plan: r.plan || 'free', bonusEvery: Number(r.bonus_every || 0), createdAt: r.created_at,
+  plan: planNow(r), planUntil: r.plan_until || '', bonusEvery: Number(r.bonus_every || 0), createdAt: r.created_at,
 });
 
 /** Тариф меняет только владелец сервиса (routes/admin.js). */
-export const setSalonPlan = (id, plan) => db.run('UPDATE salons SET plan = ? WHERE id = ?', [plan, id]);
+export const setSalonPlan = (id, plan) => db.run(`UPDATE salons SET plan = ?, plan_until = '' WHERE id = ?`, [plan, id]);
 
 /** Все салоны с числом мастеров и записей — для владельца сервиса. */
 export async function listSalonsAdmin() {
@@ -416,6 +419,49 @@ export async function clientActivity(salonId, nowIso) {
   const map = {};
   for (const r of rows) map[r.client_id] = { lastVisit: r.last_visit || '', hasUpcoming: !!Number(r.has_upcoming) };
   return map;
+}
+
+// ───────────────────────── Оплата тарифа
+
+const toOrder = (r) => r && ({
+  id: r.id, salonId: r.salon_id, plan: r.plan, months: Number(r.months), amount: Number(r.amount), currency: r.currency,
+  status: r.status, provider: r.provider, providerRef: r.provider_ref || '', createdAt: r.created_at, paidAt: r.paid_at || '',
+});
+
+export async function createOrder(salonId, { months, amount, currency = 'TJS', provider, createdBy = null }) {
+  const o = { id: makeId('or'), salonId, plan: 'pro', months, amount, currency, status: 'pending', provider,
+    providerRef: '', createdAt: now(), paidAt: '' };
+  await db.run(`INSERT INTO orders (id, salon_id, plan, months, amount, currency, status, provider, created_by, created_at)
+                VALUES (?, ?, 'pro', ?, ?, ?, 'pending', ?, ?, ?)`,
+    [o.id, salonId, months, amount, currency, provider, createdBy, o.createdAt]);
+  return o;
+}
+
+export const getOrder = async (id) => toOrder(await db.get('SELECT * FROM orders WHERE id = ?', [id]));
+export const listOrders = async (salonId, limit = 5) =>
+  (await db.all('SELECT * FROM orders WHERE salon_id = ? ORDER BY created_at DESC LIMIT ?', [salonId, limit])).map(toOrder);
+export const setOrderRef = (id, ref) => db.run('UPDATE orders SET provider_ref = ? WHERE id = ?', [ref, id]);
+
+/** Прибавить календарные месяцы к моменту ISO. */
+const addMonthsIso = (iso, n) => { const d = new Date(iso); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString(); };
+
+/**
+ * Отметить заказ оплаченным и продлить «Про»: от конца текущего оплаченного срока, если он ещё
+ * идёт, иначе от сейчас. Повторный вызов (провайдер прислал вебхук дважды) ничего не меняет.
+ * @returns {Promise<{order:any, applied:boolean, until?:string}|null>} null — заказа нет
+ */
+export async function payOrder(id, nowIso = now()) {
+  return db.tx(async (t) => {
+    const r = await t.get(`SELECT * FROM orders WHERE id = ?${t.kind === 'postgres' ? ' FOR UPDATE' : ''}`, [id]);
+    if (!r) return null;
+    if (r.status === 'paid') return { order: toOrder(r), applied: false };
+    const s = await t.get('SELECT plan, plan_until FROM salons WHERE id = ?', [r.salon_id]);
+    const from = s.plan === 'pro' && s.plan_until && s.plan_until > nowIso ? s.plan_until : nowIso;
+    const until = addMonthsIso(from, Number(r.months));
+    await t.run(`UPDATE orders SET status = 'paid', paid_at = ? WHERE id = ?`, [nowIso, id]);
+    await t.run(`UPDATE salons SET plan = 'pro', plan_until = ? WHERE id = ?`, [until, r.salon_id]);
+    return { order: { ...toOrder(r), status: 'paid', paidAt: nowIso }, applied: true, until };
+  });
 }
 
 // ───────────────────────── Отчёты и резервная копия
