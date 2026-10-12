@@ -148,7 +148,7 @@ bookingRouter.patch('/appointments/:id', wrap(async (req, res) => {
     service = await repo.getService(salonId, req.body.serviceId);
     if (!service) throw httpError(404, 'услуга не найдена');
     patch.serviceId = service.id;
-    patch.price = service.price;
+    patch.price = cur.isBonus ? 0 : service.price;   // бонусный визит остаётся бесплатным
   }
   if (req.body.staffId && req.body.staffId !== cur.staffId) {
     const staff = await repo.getStaff(salonId, req.body.staffId);
@@ -169,7 +169,9 @@ const minutesBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 60
 // ───────── Клиенты (минимум для журнала; полная база — спринт S3)
 
 bookingRouter.get('/clients', wrap(async (req, res) => {
-  res.json(ok(await repo.searchClients(req.user.salonId, String(req.query.q || ''))));
+  const salon = await repo.getSalon(req.user.salonId);
+  const list = await repo.searchClients(salon.id, String(req.query.q || ''));
+  res.json(ok(list.map((c) => ({ ...c, toBonus: repo.bonusLeft(c.doneVisits, salon.bonusEvery) }))));
 }));
 
 bookingRouter.post('/clients', wrap(async (req, res) => {
@@ -185,7 +187,11 @@ bookingRouter.get('/clients/:id', wrap(async (req, res) => {
   if (!c) throw httpError(404, 'клиент не найден');
   const visits = await repo.listAppointments(req.user.salonId,
     { from: '2000-01-01T00:00:00.000Z', to: '2100-01-01T00:00:00.000Z', clientId: c.id });
-  res.json(ok({ ...c, visits }));
+  const salon = await repo.getSalon(req.user.salonId);
+  const bonus = await repo.bonusPreview(salon.id, c.id, salon.bonusEvery);
+  // toBonus: сколько визитов до бесплатного (0 — следующий бесплатный); null — программа выключена.
+  res.json(ok({ ...c, visits, doneVisits: bonus ? bonus.done : visits.filter((v) => v.status === 'done').length,
+    toBonus: bonus ? bonus.left : null, bonusNext: !!bonus?.next }));
 }));
 
 bookingRouter.patch('/clients/:id', wrap(async (req, res) => {

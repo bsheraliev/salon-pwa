@@ -44,6 +44,9 @@ salonRouter.patch('/salon', requireRole('owner', 'admin'), wrap(async (req, res)
     try { new Intl.DateTimeFormat('en-US', { timeZone: req.body.tz }); }
     catch { throw httpError(400, 'tz: неизвестный часовой пояс'); }
   }
+  if (req.body.bonusEvery !== undefined && (!Number.isInteger(req.body.bonusEvery) || req.body.bonusEvery === 1)) {
+    throw httpError(400, 'bonusEvery: 0 (выключено) или целое от 2 до 20');
+  }
   if (req.body.slug !== undefined) {
     if (!isSlug(req.body.slug)) throw httpError(400, 'slug: 3–40 символов, латиница, цифры и дефис');
     const other = await repo.getSalonBySlug(req.body.slug);

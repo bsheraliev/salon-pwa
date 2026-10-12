@@ -38,6 +38,7 @@ export const TEXTS = {
     moveDay: 'На какой день перенести?', moved: 'Запись перенесена.',
     stale: 'Начнём заново: нажмите «Записаться».',
     remind24: 'Напоминаем: завтра у вас запись.', remind2: 'Напоминаем: через два часа у вас запись.',
+    bonusThis: '🎁 Этот визит — бонусный, бесплатно.', bonusLeft: (n) => `До бесплатного визита осталось: ${n}.`,
     unsubscribe: 'Отписаться от новостей салона: /stop',
     min: 'мин', som: 'сом.',
     wd: ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'],
@@ -66,6 +67,7 @@ export const TEXTS = {
     moveDay: 'Ба кадом рӯз гузаронем?', moved: 'Қайд гузаронида шуд.',
     stale: 'Аз нав сар мекунем: «Қайд шудан»-ро пахш кунед.',
     remind24: 'Хотиррасон мекунем: пагоҳ шумо қайд доред.', remind2: 'Хотиррасон мекунем: пас аз ду соат шумо қайд доред.',
+    bonusThis: '🎁 Ин ташриф — бонусӣ, ройгон.', bonusLeft: (n) => `То ташрифи ройгон монд: ${n}.`,
     unsubscribe: 'Аз хабарҳои салон даст кашидан: /stop',
     min: 'дақ.', som: 'сомонӣ',
     wd: ['яш', 'дш', 'сш', 'чш', 'пш', 'ҷм', 'шб'],
@@ -236,7 +238,9 @@ async function onCallback(q, now) {
         clientId: client.id, source: 'bot',
       });
       await save('menu', {});
-      return show(`${L.booked}\n\n${summary(a, salon)}\n\n<i>${L.consent}</i>`, inline([[btn(L.my, 'my'), btn(L.again, 'book')]]));
+      const bonus = await repo.bonusPreview(salon.id, client.id, salon.bonusEvery);
+      const bonusLine = a.isBonus ? `\n${L.bonusThis}` : (bonus && bonus.left > 0 ? `\n${L.bonusLeft(bonus.left)}` : '');
+      return show(`${L.booked}\n\n${summary(a, salon)}${bonusLine}\n\n<i>${L.consent}</i>`, inline([[btn(L.my, 'my'), btn(L.again, 'book')]]));
     } catch (e) {
       if (e?.status === 409) { await save('day', {}); return show(L.taken, dayKeyboard(salon, now, L)); }
       throw e;
@@ -296,9 +300,11 @@ async function showConfirm(chatId, salon, s, messageId = null) {
   const service = await repo.getService(salon.id, s.data.serviceId);
   const staff = await repo.getStaff(salon.id, s.data.slotStaffId);
   const { day } = utcToLocal(s.data.startsAt, salon.tz);
-  const text = `${L.confirmTitle}\n\n<b>${esc(service?.name)}</b> · ${service?.price} ${L.som}\n`
+  const bonus = s.data.clientId ? await repo.bonusPreview(salon.id, s.data.clientId, salon.bonusEvery) : null;
+  const text = `${L.confirmTitle}\n\n<b>${esc(service?.name)}</b> · ${bonus?.next ? 0 : service?.price} ${L.som}\n`
     + `${L.lblStaff}: ${esc(staff?.name)}\n${L.lblWhen}: ${fmtDay(day, L)} ${L.at} ${fmtTime(s.data.startsAt, salon.tz)}\n`
-    + `${L.lblClient}: ${esc(s.data.name)}, ${esc(s.data.phone)}`;
+    + `${L.lblClient}: ${esc(s.data.name)}, ${esc(s.data.phone)}`
+    + (bonus?.next ? `\n\n${L.bonusThis}` : '');
   const kb = inline([[btn(L.confirm, 'confirm'), btn(L.cancelFlow, 'menu')]]);
   return messageId ? tg.editMessage(chatId, messageId, text, kb) : tg.sendMessage(chatId, text, kb);
 }

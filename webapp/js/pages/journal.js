@@ -108,7 +108,7 @@ export function pageJournal() {
   const apptHtml = (a, color, start, second) => `
     <div class="j-appt st-${esc(a.status)}${a.pending ? ' pending' : ''}" data-id="${esc(a.id)}" title="${esc(a.clientName)} · ${esc(a.serviceName)} · ${esc(a.staffName)}"
          style="top:${(a.startMin - start) * PX}px;height:${Math.max(20, (a.endMin - a.startMin) * PX - 2)}px;--c:${esc(color || FALLBACK_COLOR)}">
-      <b>${fmtMin(a.startMin)} ${esc(a.clientName)}</b><span>${esc(second)}</span>
+      <b>${fmtMin(a.startMin)} ${a.isBonus ? '🎁 ' : ''}${esc(a.clientName)}</b><span>${esc(second)}</span>
     </div>`;
 
   function emptyState() {
@@ -307,7 +307,7 @@ export async function openNew(preset, onSaved) {
       return;
     }
     close();
-    toast(t('appt.created'), 'ok');
+    toast(r.data?.isBonus ? t('appt.createdBonus') : t('appt.created'), 'ok');
     if (dt.value !== day) day = dt.value;
     onSaved(day);
   }
@@ -324,7 +324,7 @@ async function openDetails(id, onChange) {
   body.innerHTML = `
     <dl class="props">
       <dt>${esc(t('appt.client'))}</dt><dd><b>${esc(a.clientName)}</b>${a.clientPhone ? ` · <a href="tel:${esc(a.clientPhone)}">${esc(a.clientPhone)}</a>` : ''}</dd>
-      <dt>${esc(t('appt.service'))}</dt><dd>${esc(a.serviceName)} · ${esc(fmtMoney(a.price))}</dd>
+      <dt>${esc(t('appt.service'))}</dt><dd>${esc(a.serviceName)} · ${esc(fmtMoney(a.price))}${a.isBonus ? ` · 🎁 ${esc(t('appt.bonus'))}` : ''}</dd>
       <dt>${esc(t('appt.staff'))}</dt><dd>${esc(a.staffName)}</dd>
       <dt>${esc(t('appt.time'))}</dt><dd>${esc(fmtDayLong(dayOf(a.startsAt)))}, ${fmtTime(a.startsAt)}–${fmtTime(a.endsAt)}</dd>
       <dt>${esc(t('appt.status'))}</dt><dd><span class="status st-${esc(a.status)}">${esc(t('status.' + a.status))}</span></dd>

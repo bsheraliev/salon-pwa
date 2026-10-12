@@ -36,7 +36,7 @@ export function pageClients() {
       li.innerHTML = `
         <span class="grow">
           <span class="title">${esc(c.name)}</span>
-          <span class="muted">${esc(c.phone || '')}${c.phone ? ' · ' : ''}${esc(t('clients.visits'))}: ${c.visits}${c.lastVisit ? ` · ${esc(t('clients.lastVisit'))}: ${esc(fmtDayLong(dayOf(c.lastVisit)))}` : ''}</span>
+          <span class="muted">${esc(c.phone || '')}${c.phone ? ' · ' : ''}${esc(t('clients.visits'))}: ${c.visits}${c.lastVisit ? ` · ${esc(t('clients.lastVisit'))}: ${esc(fmtDayLong(dayOf(c.lastVisit)))}` : ''}${c.toBonus === 0 ? ` · 🎁 ${esc(t('clients.bonusNext'))}` : ''}</span>
         </span>
         <span class="chev">›</span>`;
       li.onclick = () => openCard(c.id, load);
@@ -70,6 +70,7 @@ async function openCard(id, onChange) {
       <label class="check" style="margin-top:18px"><input type="checkbox" id="mk" ${c.marketingOk ? 'checked' : ''}> ${esc(t('clients.marketing'))}</label>
     </div>
     <p class="muted">${esc(c.tgChatId ? t('clients.tg') : t('clients.noTg'))}</p>
+    ${c.toBonus === null || c.toBonus === undefined ? '' : `<p class="muted">🎁 ${esc(c.bonusNext ? t('clients.bonusNext') : c.toBonus === 0 ? t('clients.bonusPending') : t('clients.bonusLeft', { n: c.toBonus }))}</p>`}
     <p class="err" id="err" hidden></p>
     <h4>${esc(t('clients.history'))} (${visits.length})</h4>
     <ul class="items visits">${visits.length ? visits.map((v) => `
