@@ -128,7 +128,7 @@ const RU = {
 const TG = {
   'app.name': 'Қайд ба салон',
   'nav.journal': 'Ҷадвал', 'nav.clients': 'Мизоҷон', 'nav.staff': 'Устоҳо', 'nav.services': 'Хизматҳо',
-  'nav.mailings': 'Хабарномаҳо', 'nav.reports': 'Ҳисоботҳо', 'nav.settings': 'Танзимот',
+  'nav.mailings': 'Хабарномаҳо', 'nav.reports': 'Ҳисоботҳо', 'nav.settings': 'Настройкаҳо',
   'net.online': 'шабака ҳаст', 'net.offline': 'офлайн',
   'api.timeout': 'сервер ҷавоб надод', 'api.offline': 'бо сервер пайвастшавӣ нест',
   'offline.cached': 'Бе пайвастшавӣ — маълумот аз соати {time}', 'offline.pending': 'дар навбат: {n}',
@@ -214,7 +214,7 @@ const TG = {
   'rep.clientsN': 'мизоҷон {all}: баргаштанд {back}, нав {fresh}', 'rep.sources': 'тавассути барнома {app}, тавассути бот {bot}',
   'rep.hint': 'Сарборӣ — соатҳои банд (омаданд + қайд шуда) нисбат ба соатҳои корӣ аз рӯи ҷадвал дар давра. Даромад — аз рӯи ташрифҳои анҷомёфта, бо нархи хизмат дар лаҳзаи қайд. Бозгашт — ҳиссаи мизоҷони давра, ки ташрифи аввалашон пештар буд.',
 
-  'settings.title': 'Танзимот', 'settings.salon': 'Салон', 'settings.salonName': 'Ном', 'settings.address': 'Суроға',
+  'settings.title': 'Настройкаҳо', 'settings.salon': 'Салон', 'settings.salonName': 'Ном', 'settings.address': 'Суроға',
   'settings.tz': 'Минтақаи вақт', 'settings.slotStep': 'Қадами ҷадвали қайд, дақ.', 'settings.lang': 'Забони салон: бот ва хотиррасонӣ',
   'settings.users': 'Корбарон', 'settings.newUser': 'Корбари нав', 'settings.role': 'Нақш',
   'settings.linkStaff': 'Корти усто', 'settings.noLink': '— пайваст накардан —',
