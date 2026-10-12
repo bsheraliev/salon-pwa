@@ -34,6 +34,12 @@ describe('свободные слоты', () => {
     expect((await slots(sunday))[0].slots).toEqual([]);
   });
 
+  it('прошедший рабочий день в журнале салона открыт — визит можно внести задним числом', async () => {
+    let past = addDays(new Date().toISOString().slice(0, 10), -2);     // позавчера по UTC — прошлое в любой зоне
+    while (new Date(past + 'T00:00:00Z').getUTCDay() !== 1) past = addDays(past, -1);   // ближайший прошедший понедельник
+    expect((await slots(past))[0].slots.length).toBe(33);
+  });
+
   it('выходной день убирает слоты, снятие выходного возвращает', async () => {
     await api('POST', `/api/staff/${staff.id}/days-off`, { day: monday }, t);
     expect((await slots())[0].slots).toEqual([]);
