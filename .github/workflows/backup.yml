@@ -1,0 +1,58 @@
+name: Резервная копия базы
+
+# Ежедневный pg_dump боевой базы (Neon) в артефакт этого репозитория, хранится 30 дней.
+# Нужен секрет репозитория DATABASE_URL (Settings → Secrets and variables → Actions).
+# Без секрета задача проходит зелёной и ничего не делает. Как восстановить — docs/RUNBOOK.md §7.
+
+on:
+  schedule:
+    - cron: '30 21 * * *'        # 02:30 по Душанбе, когда салоны закрыты
+  workflow_dispatch:             # кнопка «Run workflow» — копия прямо сейчас
+  pull_request:
+    paths: ['.github/workflows/backup.yml']   # правка самой задачи проверяется на PR
+
+permissions:
+  contents: read
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - name: Секрет задан?
+        id: check
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "Секрет DATABASE_URL не задан — копия пропущена (docs/RUNBOOK.md §7)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # pg_dump из образа postgres:17 — он умеет снимать копии и с более старых серверов.
+      - name: Снять копию
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          STAMP=$(date -u +%Y-%m-%d)
+          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
+          docker run --rm -e DATABASE_URL postgres:17-alpine \
+            sh -c 'pg_dump "$DATABASE_URL" --no-owner --no-privileges --format=custom' > "salon-$STAMP.dump"
+          test -s "salon-$STAMP.dump"
+
+      - name: Проверить, что копия читается
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          TABLES=$(docker run --rm -v "$PWD:/w" postgres:17-alpine pg_restore --list "/w/salon-$STAMP.dump" | grep -c "TABLE DATA")
+          echo "Таблиц с данными в копии: $TABLES"
+          test "$TABLES" -ge 5
+
+      - name: Сохранить артефакт
+        if: steps.check.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: salon-db-${{ env.STAMP }}
+          path: salon-${{ env.STAMP }}.dump
+          retention-days: 30
+          if-no-files-found: error
