@@ -156,7 +156,7 @@ describe('бот', () => {
     const s = (await api('GET', '/api/salon', undefined, t)).body.data;
     await text(`/start ${s.slug}`);
     const d1 = await toConfirm();
-    await text('Малика'); await text('93 000 00 04');
+    await press('agree'); await text('Малика'); await text('93 000 00 04');
     await press('confirm');
     expect(last().body.text).toContain('Вы записаны');
     expect(last().body.text).toContain('До бесплатного визита осталось: 2');

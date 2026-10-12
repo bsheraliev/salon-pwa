@@ -29,7 +29,7 @@ export function pageLogin({ onDone }) {
         ${field(t('login.yourName'), '<input id="rName" maxlength="120" autocomplete="name" required>')}
         ${field(t('login.phone'), '<input id="rPhone" inputmode="tel" autocomplete="username" placeholder="9xx xxx xxx" required>', t('login.hint'))}
         ${field(t('login.password'), '<input id="rPass" type="password" autocomplete="new-password" minlength="6" required>')}
-        <p class="muted">${esc(t('login.regHint'))}</p>
+        <p class="muted">${esc(t('login.regHint'))} ${esc(t('login.regPolicy'))} <a href="policy.html" target="_blank" rel="noopener">${esc(t('settings.policy'))}</a>.</p>
         <button class="primary wide" type="submit">${esc(t('login.create'))}</button>
       </form>
 

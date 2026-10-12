@@ -21,7 +21,8 @@ npm run dev
 `claude/<тема>` через PR. CI (`.github/workflows/ci.yml`) гоняет синтаксис, тесты и проверку версии.
 
 ## 2. База данных (Neon) — владелец
-1. https://console.neon.tech → New project → регион Frankfurt.
+1. https://console.neon.tech → New project → регион Frankfurt (AWS eu-central-1) — тот же, что у
+   сервера: так и быстрее, и соответствует политике данных.
 2. Скопировать строку подключения с `?sslmode=require` — это `DATABASE_URL`.
 
 **Проверка:** локально `DATABASE_URL=... node server/src/server.js` → в логе
@@ -31,7 +32,9 @@ npm run dev
 ## 3. Сервер на Render — владелец
 1. https://dashboard.render.com → New → **Blueprint** → репозиторий `bsheraliev/salon-pwa`.
    Render прочитает `render.yaml` сам (сервис `salon-api`, free).
-2. В панели заполнить `DATABASE_URL` (sync: false). Ключи вводит владелец, не агент.
+2. Render спросит два значения: `DATABASE_URL` (строка Neon) и `BOT_TOKEN` (можно оставить пустым и
+   вписать позже). `ADMIN_TOKEN` он придумает сам. Ключи вводит владелец, не агент.
+   Регион сервиса — Frankfurt (задан в `render.yaml`): политика данных обещает хранение в Германии.
 3. `CORS_ORIGIN` оставить `*`, пока приложение живёт на том же адресе, что и API.
 
 **Проверка:** `https://salon-api.onrender.com/api/health` → `{"ok":true,"data":{"db":"postgres",…}}`;

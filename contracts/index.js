@@ -85,6 +85,7 @@ export const SCHEMAS = {
     note:        { type: 'string',  required: false, max: 500 },
     birthday:    { type: 'string',  required: false, max: 10 },   // ГГГГ-ММ-ДД или ММ-ДД
     marketingOk: { type: 'boolean', required: false },            // согласие на рассылки
+    consent:     { type: 'boolean', required: false },            // салон отмечает: согласие на обработку данных получено
   },
   /** Рассылка. segment проверяется отдельно (segments.js): { type, days | within | serviceId }. */
   mailing: {
@@ -110,6 +111,7 @@ export const SCHEMAS = {
     startsAt:  { type: 'string', required: true,  max: 32 },
     name:      { type: 'string', required: false, max: 120 },
     phone:     { type: 'string', required: false, max: 32 },
+    consent:   { type: 'boolean', required: false },   // согласие на обработку данных — обязательно при первой записи
   },
   appointmentPatch: {
     status:    { type: 'string', required: false, oneOf: STATUSES },

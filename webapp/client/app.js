@@ -21,6 +21,7 @@ const TEXTS = {
     cancelAsk: 'Отменить эту запись?', cancelled: 'Запись отменена',
     pickService: 'Выберите услугу', pickStaff: 'К кому записать?', anyStaff: 'Любой мастер', anyStaffSub: 'покажем всё свободное время',
     pickTime: 'Выберите день и время', noSlots: 'На этот день свободного времени нет.', loading: 'загружаю…',
+    consent: 'Согласен на обработку имени и телефона для записи, напоминаний и связи со мной.', policy: 'Политика обработки данных', needConsent: 'Нужно ваше согласие на обработку данных',
     contact: 'Как с вами связаться', name: 'Ваше имя', phone: 'Телефон', phoneHint: 'Девять цифр без кода или с +992', next: 'Дальше',
     needName: 'Укажите имя', needPhone: 'Укажите номер телефона',
     confirmTitle: 'Проверьте запись', service: 'Услуга', staff: 'Мастер', when: 'Когда', price: 'Цена', confirm: 'Подтвердить',
@@ -36,6 +37,7 @@ const TEXTS = {
     cancelAsk: 'Ин қайдро бекор кунем?', cancelled: 'Қайд бекор шуд',
     pickService: 'Хизматро интихоб кунед', pickStaff: 'Ба кӣ қайд кунем?', anyStaff: 'Ҳар усто', anyStaffSub: 'ҳамаи вақти холиро нишон медиҳем',
     pickTime: 'Рӯз ва вақтро интихоб кунед', noSlots: 'Дар ин рӯз вақти холӣ нест.', loading: 'бор мешавад…',
+    consent: 'Ба коркарди ном ва телефон барои қайд, хотиррасонӣ ва тамос бо ман розӣ ҳастам.', policy: 'Сиёсати коркарди маълумот', needConsent: 'Розигии шумо ба коркарди маълумот лозим аст',
     contact: 'Бо шумо чӣ тавр тамос гирем', name: 'Номи шумо', phone: 'Телефон', phoneHint: 'Нӯҳ рақам бе код ё бо +992', next: 'Давом',
     needName: 'Номро нависед', needPhone: 'Рақами телефонро нависед',
     confirmTitle: 'Қайдро санҷед', service: 'Хизмат', staff: 'Усто', when: 'Кай', price: 'Нарх', confirm: 'Тасдиқ',
@@ -50,7 +52,7 @@ let L = TEXTS.ru;
 /** @type {any} ответ GET /api/client/<slug>: салон, услуги, мастера, дни, я, мои записи */
 let home = null;
 /** Что уже выбрано по ходу записи. */
-const pick = { service: null, staffId: '', day: '', slot: null, staffName: '', name: '', phone: '' };
+const pick = { service: null, staffId: '', day: '', slot: null, staffName: '', name: '', phone: '', consent: false };
 
 /**
  * @param {string} [path]
@@ -164,6 +166,7 @@ function showContact() {
   view(`<h1>${esc(L.contact)}</h1>
     <label class="field"><span>${esc(L.name)}</span><input id="name" maxlength="120" value="${esc(pick.name || home.me.name || '')}"></label>
     <label class="field"><span>${esc(L.phone)}</span><input id="phone" maxlength="32" inputmode="tel" placeholder="9xx xxx xxx" value="${esc(pick.phone)}"><small class="muted">${esc(L.phoneHint)}</small></label>
+    <label class="check c-consent"><input type="checkbox" id="consent"${pick.consent ? ' checked' : ''}> <span>${esc(L.consent)} <a href="../policy.html" target="_blank" rel="noopener">${esc(L.policy)}</a></span></label>
     <p class="err" id="err" hidden></p>
     <button class="primary wide" id="next">${esc(L.next)}</button>`, showTime);
   /** @type {HTMLElement} */ (document.getElementById('next')).onclick = () => {
@@ -172,7 +175,8 @@ function showContact() {
     const err = /** @type {HTMLElement} */ (document.getElementById('err'));
     if (name.length < 2) { err.textContent = L.needName; err.hidden = false; return; }
     if (phone.replace(/\D/g, '').length < 9) { err.textContent = L.needPhone; err.hidden = false; return; }
-    pick.name = name; pick.phone = phone;
+    if (!(/** @type {HTMLInputElement} */ (document.getElementById('consent')).checked)) { err.textContent = L.needConsent; err.hidden = false; return; }
+    pick.name = name; pick.phone = phone; pick.consent = true;
     showConfirm();
   };
 }
@@ -193,7 +197,7 @@ function showConfirm() {
     btn.disabled = true;
     const r = await api('/appointments', { method: 'POST', body: {
       serviceId: pick.service.id, staffId: pick.slot.staffId, startsAt: pick.slot.startsAt,
-      name: pick.name || undefined, phone: pick.phone || undefined,
+      name: pick.name || undefined, phone: pick.phone || undefined, consent: pick.consent || undefined,
     } });
     btn.disabled = false;
     if (!r.ok) {

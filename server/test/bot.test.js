@@ -96,6 +96,13 @@ describe('сценарий записи', () => {
 
   it('новый клиент: имя и телефон, затем подтверждение', async () => {
     await press(`slot:${staff.id}:600`);
+    expect(last().body.text).toContain('Вы согласны на обработку');
+    expect(last().body.text).toContain('/policy');
+    await text('Фарангис');                      // без согласия имя не принимается — бот возвращает в меню
+    expect(last().body.text).not.toContain('номер');
+    await press('book'); await press(`svc:${service.id}`); await press(`staff:${staff.id}`); await press(`day:${monday}`);
+    await press(`slot:${staff.id}:600`);
+    await press('agree');
     expect(last().body.text).toContain('зовут');
     await text('Фарангис');
     expect(last().body.text).toContain('номер');
@@ -118,6 +125,9 @@ describe('сценарий записи', () => {
     expect(a.clientName).toBe('Фарангис');
     expect(a.clientPhone).toBe('+992937778899');
     bookedId = a.id;
+    const c = (await api('GET', `/api/clients/${a.clientId}`, undefined, t)).body.data;
+    expect(c.consentSrc).toBe('bot');
+    expect(c.consentAt).toBeTruthy();
   });
 
   it('занятое время не предлагается, а попытка взять его — «только что заняли»', async () => {

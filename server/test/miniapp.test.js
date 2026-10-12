@@ -117,10 +117,17 @@ describe('запись', () => {
     expect(r.body.error).toContain('name');
   });
 
+  it('первая запись без согласия на обработку данных — 400', async () => {
+    const r = await call('POST', `/api/client/${salon.slug}/appointments`, sign(USER),
+      { serviceId: service.id, staffId: staff.id, startsAt: slot.startsAt, name: 'Ситора', phone: '93 444 55 66' });
+    expect(r.status).toBe(400);
+    expect(r.body.error).toContain('consent');
+  });
+
   it('с именем и телефоном — запись в журнале салона, клиент привязан, в чат ушло подтверждение', async () => {
     const before = calls.length;
     const r = await call('POST', `/api/client/${salon.slug}/appointments`, sign(USER),
-      { serviceId: service.id, staffId: staff.id, startsAt: slot.startsAt, name: 'Ситора', phone: '93 444 55 66' });
+      { serviceId: service.id, staffId: staff.id, startsAt: slot.startsAt, name: 'Ситора', phone: '93 444 55 66', consent: true });
     expect(r.status).toBe(201);
     expect(r.body.data.time).toBe('10:00');
     expect(r.body.data.day).toBe(DAY);
@@ -133,6 +140,8 @@ describe('запись', () => {
     expect(a.clientPhone).toBe('+992934445566');
     expect(a.clientTgUser).toBe(String(USER.id));
     expect(a.clientTgChat).toBe(String(USER.id));      // напоминания дойдут
+    const c = (await api('GET', `/api/clients/${a.clientId}`, undefined, t)).body.data;
+    expect(c.consentSrc).toBe('miniapp');
 
     const sent = calls.slice(before).find((c) => c.method === 'sendMessage');
     expect(sent.body.chat_id).toBe(String(USER.id));

@@ -1,10 +1,13 @@
-# Render Blueprint: один web-сервис отдаёт и API, и приложение (webapp/).
-# Деплой: Render → New → Blueprint → этот репозиторий. Секреты (DATABASE_URL) вводятся
-# в панели Render (sync: false), в git не попадают. База — Neon PostgreSQL, см. docs/RUNBOOK.md.
+# Render Blueprint: один web-сервис отдаёт и API, и оба приложения (webapp/).
+# Деплой: Render → New → Blueprint → этот репозиторий. При создании Render спросит только два
+# значения: DATABASE_URL (строка Neon) и BOT_TOKEN (можно оставить пустым и вписать позже).
+# Регион — Frankfurt: политика данных (webapp/policy.html) обещает хранение в Германии,
+# базу Neon создавать в том же регионе. Подробности — docs/RUNBOOK.md.
 services:
   - type: web
     name: salon-api
     runtime: node
+    region: frankfurt
     rootDir: .
     plan: free
     buildCommand: npm --prefix server ci
@@ -14,21 +17,14 @@ services:
     envVars:
       - key: DATABASE_URL         # строка Neon с ?sslmode=require; без неё данные эфемерны (SQLite в контейнере)
         sync: false
-      - key: CORS_ORIGIN          # origin приложения, если оно живёт отдельно (GitHub Pages); '*' — пока оба на одном адресе
+      - key: BOT_TOKEN            # токен Telegram-бота записи от @BotFather; пусто — бот выключен
+        sync: false
+      - key: ADMIN_TOKEN          # секрет владельца сервиса для /api/admin (салоны, тарифы). Render придумает
+        generateValue: true       # сам; посмотреть — в панели сервиса, вкладка Environment
+      - key: CORS_ORIGIN          # origin приложения, если оно живёт отдельно; '*' — пока всё на одном адресе
         value: "*"
       - key: SESSION_DAYS
         value: "30"
-      - key: BOT_TOKEN            # токен Telegram-бота записи от @BotFather; пусто — бот выключен
-        sync: false
-      - key: ADMIN_TOKEN          # секрет владельца сервиса для /api/admin (салоны, тарифы); пусто — выключен
-        sync: false
-      # Оплата тарифа «Про» (docs/RUNBOOK.md §8). Пока переменные пусты — оплата выключена.
-      - key: PAYMENT_PROVIDER     # alif
-        sync: false
-      - key: PRO_PRICE_TJS        # цена «Про» за месяц, сомони
-        sync: false
-      - key: ALIF_TOKEN
-        sync: false
-      - key: ALIF_SECRET
-        sync: false
-      # PORT и RENDER_EXTERNAL_URL (публичный адрес для webhook) Render задаёт сам
+      # PORT и RENDER_EXTERNAL_URL (публичный адрес для webhook) Render задаёт сам.
+      # Оплата тарифа «Про» включается позже вручную, четырьмя переменными: PAYMENT_PROVIDER,
+      # PRO_PRICE_TJS, ALIF_TOKEN, ALIF_SECRET — docs/RUNBOOK.md §8.

@@ -23,6 +23,8 @@ export const TEXTS = {
     pickStaff: 'К кому записать?', anyStaff: 'К любому мастеру', noStaff: 'Сейчас нет мастеров для записи.',
     pickDay: 'На какой день?', pickTime: (day) => `Свободное время на ${day}:`,
     noSlots: 'На этот день свободного времени нет. Выберите другой день.',
+    consentAsk: 'Чтобы записать вас, салону нужны ваше имя и номер телефона. Они хранятся в сервисе записи на сервере в Германии и нужны только для записи, напоминаний и связи с вами; третьим лицам не передаются. Подробнее — /policy.\n\nВы согласны на обработку этих данных?',
+    agree: 'Согласен',
     askName: 'Как вас зовут?', askPhone: 'Ваш номер телефона — чтобы салон мог связаться. Можно отправить кнопкой ниже.',
     badPhone: 'Не похоже на номер. Введите девять цифр без кода или с +992, либо нажмите кнопку.',
     sharePhone: 'Отправить мой номер',
@@ -52,6 +54,8 @@ export const TEXTS = {
     pickStaff: 'Ба кӣ қайд кунем?', anyStaff: 'Ба ҳар усто', noStaff: 'Ҳоло усто барои қайд нест.',
     pickDay: 'Ба кадом рӯз?', pickTime: (day) => `Вақти холӣ барои ${day}:`,
     noSlots: 'Дар ин рӯз вақти холӣ нест. Рӯзи дигарро интихоб кунед.',
+    consentAsk: 'Барои қайд кардан ба салон ном ва рақами телефони шумо лозим аст. Онҳо дар хидмати қайд дар сервер дар Олмон нигоҳ дошта мешаванд ва танҳо барои қайд, хотиррасонӣ ва тамос бо шумо лозиманд; ба шахсони сеюм дода намешаванд. Муфассал — /policy.\n\nШумо ба коркарди ин маълумот розӣ ҳастед?',
+    agree: 'Розӣ ҳастам',
     askName: 'Номи шумо чист?', askPhone: 'Рақами телефони шумо — то салон тавонад тамос гирад. Бо тугмаи поён фиристодан мумкин.',
     badPhone: 'Ба рақам монанд нест. Нӯҳ рақам бе код ё бо +992 нависед, ё тугмаро пахш кунед.',
     sharePhone: 'Рақами маро фиристодан',
@@ -217,7 +221,14 @@ async function onCallback(q, now) {
       await save('confirm', { ...patch, name: known.name, phone: known.phone, clientId: known.id });
       return showConfirm(chatId, salon, { ...s, data: { ...s.data, ...patch, name: known.name, phone: known.phone } }, messageId);
     }
-    await save('name', patch);
+    // Новый клиент: сначала согласие на обработку данных, потом имя и телефон.
+    await save('consent', patch);
+    return show(L.consentAsk, inline([[btn(L.agree, 'agree'), btn(L.cancelFlow, 'menu')]]));
+  }
+
+  if (data === 'agree') {
+    if (s.state !== 'consent' || !s.data.startsAt) return show(L.stale, menuKeyboard(L));
+    await save('name', { consent: true });
     return show(L.askName);
   }
 
@@ -230,6 +241,7 @@ async function onCallback(q, now) {
     if (!client) {
       client = await repo.findOrCreateClient(salon.id, { name: s.data.name, phone: s.data.phone });
       await repo.linkClientTg(client.id, userId, chatId);
+      if (s.data.consent) await repo.setClientConsent(client.id, 'bot');
     }
     try {
       const a = await repo.createAppointment(salon.id, {

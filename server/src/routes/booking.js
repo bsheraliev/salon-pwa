@@ -4,7 +4,7 @@
 import { Router } from 'express';
 import { validate, normPhone, ok } from '../../../contracts/index.js';
 import * as repo from '../repo.js';
-import { requireAuth, httpError } from '../auth.js';
+import { requireAuth, requireRole, httpError } from '../auth.js';
 import { isValidDay, localToUtc, todayIn, utcToLocal, addDays } from '../tz.js';
 import { freeSlotsFor, workWindows, addMin, minutesFrom } from '../booking.js';
 
@@ -200,7 +200,17 @@ bookingRouter.patch('/clients/:id', wrap(async (req, res) => {
   const problems = validate('client', { name: 'x', ...body });
   if (problems.length) throw httpError(400, problems.join('; '));
   if (body.birthday && !/^(\d{4}-)?\d{2}-\d{2}$/.test(body.birthday)) throw httpError(400, 'birthday: ГГГГ-ММ-ДД или ММ-ДД');
+  const cur = await repo.getClient(req.user.salonId, req.params.id);
+  if (!cur) throw httpError(404, 'клиент не найден');
+  if (cur.deleted) throw httpError(400, 'данные этого клиента удалены');
   const c = await repo.updateClient(req.user.salonId, req.params.id, body);
-  if (!c) throw httpError(404, 'клиент не найден');
-  res.json(ok(c));
+  // Салон отмечает согласие, полученное устно или на бумаге (клиент записался по телефону).
+  if (body.consent === true) await repo.setClientConsent(c.id, 'salon');
+  res.json(ok(await repo.getClient(req.user.salonId, c.id)));
+}));
+
+/** Удаление данных клиента по его требованию (право субъекта). Владелец и администратор. */
+bookingRouter.delete('/clients/:id', requireRole('owner', 'admin'), wrap(async (req, res) => {
+  if (!(await repo.eraseClient(req.user.salonId, req.params.id))) throw httpError(404, 'клиент не найден');
+  res.json(ok({ id: req.params.id, deleted: true }));
 }));

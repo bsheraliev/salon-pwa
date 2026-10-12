@@ -37,6 +37,8 @@ body.client {
 .c-card dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
 .c-card dt { color: var(--muted); }
 .c-card dd { margin: 0; }
+.c-consent { white-space: normal; align-items: flex-start; margin: 4px 0 10px; font-size: 14px; }
+.c-consent a { color: var(--accent); }
 .c-bonus { color: var(--accent); font-size: 14px; margin: 6px 0 0; }
 .c-appt { display: flex; align-items: center; gap: 10px; }
 .c-appt .grow { flex: 1; min-width: 0; }
