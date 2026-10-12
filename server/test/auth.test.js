@@ -1,18 +1,18 @@
 // @ts-check
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { boot, registerSalon, nextPhone } from './helpers.js';
+import { boot, registerSalon, nextPhone, DB_KIND } from './helpers.js';
 
 let api, close, base;
 beforeAll(async () => ({ api, close, base } = await boot('auth')));
 afterAll(async () => close());
 
 describe('здоровье', () => {
-  it('поднимается без единого секрета на SQLite', async () => {
+  it('поднимается и отвечает, на какой базе работает', async () => {
     const { status, body } = await api('GET', '/api/health');
     expect(status).toBe(200);
-    expect(body.data.db).toBe('sqlite');
+    expect(body.data.db).toBe(DB_KIND);
     // полная проверка с обращением к базе — по запросу
-    expect((await api('GET', '/api/health?deep=1')).body.data.db).toBe('sqlite');
+    expect((await api('GET', '/api/health?deep=1')).body.data.db).toBe(DB_KIND);
   });
 
   it('битый JSON — 400 в формате API, а не падение', async () => {

@@ -8,6 +8,15 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: salon_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,6 +36,13 @@ jobs:
 
       - name: Тесты API (SQLite)
         run: npm --prefix server test
+
+      # Те же тесты на настоящем PostgreSQL — на нём работает прод (Neon). База временная,
+      # живёт только на время задачи; пароль ниже — от неё, а не секрет.
+      - name: Тесты API (PostgreSQL 18)
+        run: npm --prefix server test
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/salon_test
 
       # Дисциплина: правил оболочку — подними версию в webapp/js/version.js (npm run bump).
       - name: Проверка версии оболочки
