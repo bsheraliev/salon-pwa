@@ -23,6 +23,9 @@ export const config = {
   loginMaxAttempts: Number(process.env.LOGIN_MAX_ATTEMPTS) || 5,
   loginBlockMin: Number(process.env.LOGIN_BLOCK_MIN) || 15,
 
+  // Как часто проверять напоминания и рассылки, минут. Реже — база дольше спит (лимит Neon).
+  tickMinutes: Math.max(1, Number(process.env.TICK_MINUTES) || 15),
+
   // Рассылки: не чаще одного сообщения клиенту за столько дней (напоминания о записи не в счёт).
   mailingGapDays: Number(process.env.MAILING_GAP_DAYS) || 7,
 

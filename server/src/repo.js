@@ -668,6 +668,8 @@ export async function updateAppointment(salonId, id, patch) {
     await t.run(`UPDATE appointments SET staff_id = ?, service_id = ?, starts_at = ?, ends_at = ?, status = ?,
                    price = ?, note = ?, updated_at = ? WHERE id = ?`,
       [n.staffId, n.serviceId, n.startsAt, n.endsAt, n.status, n.price, n.note, now(), id]);
+    // Время изменилось — о новом нужно напомнить заново.
+    if (n.startsAt !== cur.startsAt) await t.run('UPDATE appointments SET reminded24 = 0, reminded2 = 0 WHERE id = ?', [id]);
   }).catch(rethrowUnique);
   return getAppointment(salonId, id);
 }

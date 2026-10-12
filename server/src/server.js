@@ -39,10 +39,14 @@ export function createApp() {
     next();
   });
 
-  app.get('/api/health', async (_req, res) => {
-    let dbOk = false;
-    try { await db.ping(); dbOk = true; } catch { /* health не должен падать из-за базы */ }
-    res.json(ok({ db: dbOk ? db.kind : `${db.kind} (недоступна)`, api: API_VERSION, time: new Date().toISOString() }));
+  // Хостинг дёргает этот адрес постоянно, пока сервис не спит. Поэтому базу он не трогает —
+  // иначе бесплатная база Neon никогда не уснёт и сожжёт месячный лимит. Проверка с базой: ?deep=1.
+  app.get('/api/health', async (req, res) => {
+    let dbState = db.kind;
+    if (req.query.deep === '1') {
+      try { await db.ping(); } catch { dbState = `${db.kind} (недоступна)`; }
+    }
+    res.json(ok({ db: dbState, api: API_VERSION, time: new Date().toISOString() }));
   });
 
   app.use('/api/auth', authRouter);
@@ -87,8 +91,13 @@ if (isMain) {
     const me = await tg.getMe();
     const hooked = await tg.setupWebhook();
     console.log(`[bot] @${me?.username || '?'} · webhook: ${hooked ? config.publicUrl : 'не поставлен (нет PUBLIC_URL)'}`);
-    setInterval(() => tickReminders().catch((e) => console.error('[reminders]', e)), 60_000);
-    setInterval(() => tickMailings().catch((e) => console.error('[mailings]', e)), 60_000);
+    // Напоминания и рассылки проверяются редко, чтобы база успевала засыпать между проверками,
+    // и сразу после старта: на бесплатном хостинге старт = сервис проснулся от первого запроса.
+    const tick = () => tickReminders()
+      .then(() => tickMailings())
+      .catch((e) => console.error('[tick]', e));
+    setTimeout(tick, 5_000);
+    setInterval(tick, config.tickMinutes * 60_000);
   } else {
     console.log('[bot] не настроен (нет BOT_TOKEN) — запись только через приложение');
   }
