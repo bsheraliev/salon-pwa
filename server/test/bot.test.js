@@ -220,32 +220,58 @@ describe('сценарий записи', () => {
 });
 
 describe('напоминания', () => {
-  it('за сутки и за два часа — по одному разу, только клиентам из Telegram', async () => {
-    const client = (await api('GET', '/api/clients?q=фаранг', undefined, t)).body.data[0];
-    const now = new Date();
-    const in23h = new Date(now.getTime() + 23.5 * 3600_000).toISOString();
-    const in90m = new Date(now.getTime() + 1.5 * 3600_000).toISOString();
-    const a1 = (await api('POST', '/api/appointments', { staffId: staff.id, serviceId: service.id, startsAt: in23h, clientId: client.id }, t)).body;
-    const a2 = (await api('POST', '/api/appointments', { staffId: staff.id, serviceId: service.id, startsAt: in90m, clientId: client.id }, t)).body;
-    expect(a1.ok && a2.ok).toBe(true);
-    // клиент без Telegram — напоминаний нет (другой мастер, чтобы не пересечься по времени)
-    const other = (await api('POST', '/api/staff', { name: 'Второй мастер' }, t)).body.data;
-    const far = new Date(now.getTime() + 23.7 * 3600_000).toISOString();
-    expect((await api('POST', '/api/appointments', { staffId: other.id, serviceId: service.id, startsAt: far, clientName: 'Без телеграма' }, t)).status).toBe(201);
+  const H = 3600_000;
+  const now = new Date();
+  const at = (hours) => new Date(now.getTime() + hours * H).toISOString();
+  let client, db, other, a1;
+  const collect = () => { const sent = []; return { sent, send: async (chatId, txt) => { sent.push({ chatId, txt }); return { ok: true }; } }; };
+  /** Запись «сделана давно»: иначе напоминание о только что созданной записи не уходит. */
+  const bookOld = async (staffId, startsAt, extra = { clientId: client.id }) => {
+    const r = await api('POST', '/api/appointments', { staffId, serviceId: service.id, startsAt, ...extra }, t);
+    expect(r.status).toBe(201);
+    await db.run('UPDATE appointments SET created_at = ? WHERE id = ?', [at(-72), r.body.data.id]);
+    return r.body.data;
+  };
 
-    const sent = [];
-    const n = await reminders.tickReminders(now, async (chatId, txt) => { sent.push({ chatId, txt }); return { ok: true }; });
-    expect(n).toBe(2);
+  beforeAll(async () => {
+    db = await import('../src/db.js');
+    client = (await api('GET', '/api/clients?q=фаранг', undefined, t)).body.data[0];
+    other = (await api('POST', '/api/staff', { name: 'Второй мастер' }, t)).body.data;
+  });
+
+  it('за сутки и ближе к визиту — по одному разу, только клиентам из Telegram', async () => {
+    a1 = await bookOld(staff.id, at(20));                                  // «за сутки»
+    await bookOld(staff.id, at(1.5));                                      // «скоро»
+    await bookOld(other.id, at(21), { clientName: 'Без телеграма' });      // нет Telegram — молчим
+    // записался только что на завтра — напоминать «за сутки» не о чем
+    expect((await api('POST', '/api/appointments', { staffId: other.id, serviceId: service.id, startsAt: at(10), clientId: client.id }, t)).status).toBe(201);
+
+    const { sent, send } = collect();
+    expect(await reminders.tickReminders(now, send)).toBe(2);
     expect(sent.every((s) => s.chatId === String(CHAT))).toBe(true);
-    expect(sent.some((s) => s.txt.includes('завтра'))).toBe(true);
-    expect(sent.some((s) => s.txt.includes('через два часа'))).toBe(true);
-    // второй раз — ничего
-    expect(await reminders.tickReminders(now, async () => ({ ok: true }))).toBe(0);
-    // салон выключил напоминания — тишина даже для новых
+    expect(sent.some((s) => s.txt.includes('Напоминаем о вашей записи'))).toBe(true);
+    expect(sent.some((s) => s.txt.includes('Скоро ваша запись'))).toBe(true);
+    expect(await reminders.tickReminders(now, send)).toBe(2 - 2);          // второй раз — ничего
+  });
+
+  it('сервер проспал оба окна и проснулся за час до визита — уходит одно напоминание', async () => {
+    await bookOld(other.id, at(40));
+    const { sent, send } = collect();
+    expect(await reminders.tickReminders(new Date(now.getTime() + 39 * H), send)).toBe(1);
+    expect(sent[0].txt).toContain('Скоро ваша запись');
+  });
+
+  it('перенос записи — о новом времени напоминаем заново', async () => {
+    expect((await api('PATCH', `/api/appointments/${a1.id}`, { startsAt: at(22) }, t)).status).toBe(200);
+    const { sent, send } = collect();
+    expect(await reminders.tickReminders(now, send)).toBe(1);
+    expect(sent[0].txt).toContain('Напоминаем о вашей записи');
+  });
+
+  it('салон выключил напоминания — тишина', async () => {
     await api('PATCH', '/api/salon', { reminders: false }, t);
     const third = (await api('POST', '/api/staff', { name: 'Третий мастер' }, t)).body.data;
-    const in23h2 = new Date(now.getTime() + 23.2 * 3600_000).toISOString();
-    expect((await api('POST', '/api/appointments', { staffId: third.id, serviceId: service.id, startsAt: in23h2, clientId: client.id }, t)).status).toBe(201);
+    await bookOld(third.id, at(19));
     expect(await reminders.tickReminders(now, async () => ({ ok: true }))).toBe(0);
     await api('PATCH', '/api/salon', { reminders: true }, t);
   });

@@ -11,6 +11,8 @@ describe('здоровье', () => {
     const { status, body } = await api('GET', '/api/health');
     expect(status).toBe(200);
     expect(body.data.db).toBe('sqlite');
+    // полная проверка с обращением к базе — по запросу
+    expect((await api('GET', '/api/health?deep=1')).body.data.db).toBe('sqlite');
   });
 
   it('битый JSON — 400 в формате API, а не падение', async () => {
