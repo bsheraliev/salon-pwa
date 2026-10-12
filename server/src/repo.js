@@ -258,7 +258,31 @@ const toClient = (r) => r && ({
   tgUserId: r.tg_user_id || '', tgChatId: r.tg_chat_id || '',
   birthday: r.birthday || '', marketingOk: r.marketing_ok === undefined || !!Number(r.marketing_ok),
   lastMailingAt: r.last_mailing_at || '', createdAt: r.created_at,
+  consentAt: r.consent_at || '', consentSrc: r.consent_src || '', deleted: !!r.deleted_at,
 });
+
+/** Зафиксировать согласие клиента на обработку данных: где получено (bot | miniapp | salon) и когда. Первое согласие не перезаписывается. */
+export const setClientConsent = (clientId, src) =>
+  db.run(`UPDATE clients SET consent_at = ?, consent_src = ? WHERE id = ? AND consent_at = ''`, [now(), src, clientId]);
+
+/**
+ * Удалить данные клиента по его требованию: имя, телефон, Telegram, день рождения и заметка
+ * стираются, будущие записи отменяются. Сами прошедшие визиты остаются обезличенными — без них
+ * у салона сломались бы отчёты и выручка.
+ */
+export async function eraseClient(salonId, id) {
+  return db.tx(async (t) => {
+    const r = await t.get('SELECT id FROM clients WHERE id = ? AND salon_id = ?', [id, salonId]);
+    if (!r) return false;
+    const ts = now();
+    await t.run(`UPDATE appointments SET status = 'cancelled', note = '', updated_at = ?
+                 WHERE client_id = ? AND status = 'booked' AND starts_at > ?`, [ts, id, ts]);
+    await t.run(`UPDATE appointments SET note = '' WHERE client_id = ?`, [id]);
+    await t.run(`UPDATE clients SET name = 'Данные удалены', phone = '', note = '', search = '', birthday = '',
+                   tg_user_id = '', tg_chat_id = '', marketing_ok = 0, deleted_at = ? WHERE id = ?`, [ts, id]);
+    return true;
+  });
+}
 
 /** Согласие на рассылки по Telegram-аккаунту (команды /stop и /resume в боте). */
 export const setMarketingByTg = (tgUserId, ok) =>
@@ -286,7 +310,7 @@ export async function searchClients(salonId, q = '', limit = 50) {
            SUM(CASE WHEN a.status = 'done' THEN 1 ELSE 0 END) AS done_n
     FROM clients c
     LEFT JOIN appointments a ON a.client_id = c.id AND a.status <> 'cancelled'
-    WHERE c.salon_id = ? AND c.search LIKE ?
+    WHERE c.salon_id = ? AND c.deleted_at = '' AND c.search LIKE ?
     GROUP BY c.id ORDER BY c.name LIMIT ?`, [salonId, like, limit]);
   return rows.map((r) => ({ ...toClient(r), visits: Number(r.visits), doneVisits: Number(r.done_n || 0), lastVisit: r.last_visit || null }));
 }
@@ -407,7 +431,7 @@ export const countPending = async (mailingId) =>
 
 /** Кандидаты в получатели салона: с Telegram, с согласием. Сегментация — в segments.js. */
 export const reachableClients = async (salonId) =>
-  (await db.all(`SELECT * FROM clients WHERE salon_id = ? AND tg_chat_id <> '' AND marketing_ok = 1 ORDER BY name`, [salonId])).map(toClient);
+  (await db.all(`SELECT * FROM clients WHERE salon_id = ? AND tg_chat_id <> '' AND marketing_ok = 1 AND deleted_at = '' ORDER BY name`, [salonId])).map(toClient);
 
 /** Для сегментов: последний визит (без отменённых), ближайшая запись, услуги — по клиентам салона. */
 export async function clientActivity(salonId, nowIso) {

@@ -69,6 +69,11 @@ const RU = {
   'clients.tg': 'Telegram подключён', 'clients.noTg': 'Telegram не подключён — рассылки и напоминания не дойдут',
   'clients.bonusNext': 'следующий визит бесплатный', 'clients.bonusLeft': 'До бесплатного визита: {n}',
   'clients.bonusPending': 'Бесплатный визит уже записан',
+  'clients.consentAt': 'Согласие на обработку данных: {date}, {src}', 'clients.consentAsk': 'Клиент дал согласие на обработку данных (устно или на бумаге)',
+  'clients.consentSrc.bot': 'в боте', 'clients.consentSrc.miniapp': 'в приложении Telegram', 'clients.consentSrc.salon': 'отмечено салоном',
+  'clients.erase': 'Удалить данные клиента', 'clients.erased': 'Данные клиента удалены',
+  'clients.eraseConfirm': 'Удалить имя, телефон и Telegram этого клиента и отменить его будущие записи? Вернуть будет нельзя.',
+  'login.regPolicy': 'Создавая салон, вы принимаете документ',
   'journal.noStaff': 'Добавьте мастеров и услуги — журнал появится здесь.',
   'journal.hint': 'Нажмите на свободное место в колонке мастера, чтобы записать клиента.',
 
@@ -155,6 +160,11 @@ const TG = {
   'clients.tg': 'Telegram пайваст аст', 'clients.noTg': 'Telegram пайваст нест — хабарномаҳо ва хотиррасониҳо намерасанд',
   'clients.bonusNext': 'ташрифи навбатӣ ройгон', 'clients.bonusLeft': 'То ташрифи ройгон: {n}',
   'clients.bonusPending': 'Ташрифи ройгон аллакай қайд шудааст',
+  'clients.consentAt': 'Розигӣ ба коркарди маълумот: {date}, {src}', 'clients.consentAsk': 'Мизоҷ ба коркарди маълумот розигӣ дод (шифоҳӣ ё дар коғаз)',
+  'clients.consentSrc.bot': 'дар бот', 'clients.consentSrc.miniapp': 'дар барномаи Telegram', 'clients.consentSrc.salon': 'аз ҷониби салон қайд шуд',
+  'clients.erase': 'Нест кардани маълумоти мизоҷ', 'clients.erased': 'Маълумоти мизоҷ нест карда шуд',
+  'clients.eraseConfirm': 'Ном, телефон ва Telegram-и ин мизоҷро нест карда, қайдҳои ояндаашро бекор кунем? Баргардонидан ғайриимкон аст.',
+  'login.regPolicy': 'Бо сохтани салон шумо ҳуҷҷатро қабул мекунед:',
 
   'appt.new': 'Қайди нав', 'appt.service': 'Хизмат', 'appt.staff': 'Усто', 'appt.anyStaff': '— ҳар усто —',
   'appt.date': 'Сана', 'appt.time': 'Вақт', 'appt.client': 'Мизоҷ', 'appt.clientName': 'Номи мизоҷ',

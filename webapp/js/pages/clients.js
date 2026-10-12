@@ -3,8 +3,8 @@
    Клиент появляется сам после первой записи; вручную заводить можно, но не обязательно. */
 
 import { t } from '../i18n.js';
-import { apiGet, apiPost, apiPatch } from '../api.js';
-import { esc, modal, toast, field, fmtTime, fmtDayLong, dayOf, fmtMoney, todayStr } from '../ui.js';
+import { apiGet, apiPost, apiPatch, apiDelete } from '../api.js';
+import { esc, modal, toast, field, fmtTime, fmtDayLong, dayOf, fmtMoney, todayStr, confirmDialog } from '../ui.js';
 import { openNew } from './journal.js';
 import { validate } from '../../contracts/index.js';
 
@@ -70,6 +70,9 @@ async function openCard(id, onChange) {
       <label class="check" style="margin-top:18px"><input type="checkbox" id="mk" ${c.marketingOk ? 'checked' : ''}> ${esc(t('clients.marketing'))}</label>
     </div>
     <p class="muted">${esc(c.tgChatId ? t('clients.tg') : t('clients.noTg'))}</p>
+    ${c.consentAt
+      ? `<p class="muted">${esc(t('clients.consentAt', { date: new Date(c.consentAt).toLocaleDateString('ru-RU'), src: t('clients.consentSrc.' + (c.consentSrc || 'salon')) }))}</p>`
+      : `<label class="check"><input type="checkbox" id="consent"> ${esc(t('clients.consentAsk'))}</label>`}
     ${c.toBonus === null || c.toBonus === undefined ? '' : `<p class="muted">🎁 ${esc(c.bonusNext ? t('clients.bonusNext') : c.toBonus === 0 ? t('clients.bonusPending') : t('clients.bonusLeft', { n: c.toBonus }))}</p>`}
     <p class="err" id="err" hidden></p>
     <h4>${esc(t('clients.history'))} (${visits.length})</h4>
@@ -87,6 +90,14 @@ async function openCard(id, onChange) {
   modal({
     title: t('clients.edit'), body, wide: true,
     actions: [
+      { label: t('clients.erase'), cls: 'ghost danger', onClick: async ({ close }) => {
+        if (!(await confirmDialog(t('clients.eraseConfirm')))) return;
+        const res = await apiDelete(`/api/clients/${c.id}`);
+        if (!res.ok) return toast(res.error || '', 'err');
+        close();
+        toast(t('clients.erased'), 'ok');
+        onChange();
+      } },
       { label: t('clients.book'), onClick: ({ close }) => {
         close();
         openNew({ day: todayStr(), clientName: $('#name').value.trim(), clientPhone: $('#phone').value.trim() },
@@ -96,6 +107,7 @@ async function openCard(id, onChange) {
       { label: t('common.save'), cls: 'primary', onClick: async ({ close, button }) => {
         const payload = { name: $('#name').value.trim(), phone: $('#phone').value.trim(), note: $('#note').value.trim(),
           birthday: $('#bd').value, marketingOk: $('#mk').checked };
+        if ($('#consent')?.checked) payload.consent = true;
         const problems = validate('client', payload);
         if (problems.length) { $('#err').textContent = problems.join('; '); $('#err').hidden = false; return; }
         button.disabled = true;

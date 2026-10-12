@@ -205,6 +205,15 @@ export const MIGRATIONS = [
       `CREATE INDEX IF NOT EXISTS orders_salon ON orders(salon_id, created_at)`,
     ],
   },
+  {
+    // T-31: согласие клиента на обработку данных (когда и где получено) и удаление данных по требованию.
+    version: 7,
+    statements: [
+      `ALTER TABLE clients ADD COLUMN consent_at TEXT NOT NULL DEFAULT ''`,
+      `ALTER TABLE clients ADD COLUMN consent_src TEXT NOT NULL DEFAULT ''`,
+      `ALTER TABLE clients ADD COLUMN deleted_at TEXT NOT NULL DEFAULT ''`,
+    ],
+  },
 ];
 
 /** Применяет недостающие версии. Вызывается при старте сервера и в тестах. */

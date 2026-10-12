@@ -105,8 +105,10 @@ clientRouter.post('/:slug/appointments', wrap(async (req, res) => {
     const phone = normPhone(req.body.phone);
     if (name.length < 2) throw httpError(400, 'name: укажите имя');
     if (phone.length < 8) throw httpError(400, 'phone: укажите номер телефона');
+    if (req.body.consent !== true) throw httpError(400, 'consent: нужно согласие на обработку данных');
     client = await repo.findOrCreateClient(salon.id, { name, phone });
     await repo.linkClientTg(client.id, userId, userId);   // в личном чате id чата равен id пользователя
+    await repo.setClientConsent(client.id, 'miniapp');
   }
   const a = await repo.createAppointment(salon.id, {
     staffId: staff.id, serviceId: service.id, startsAt, endsAt: addMin(startsAt, service.durationMin),
