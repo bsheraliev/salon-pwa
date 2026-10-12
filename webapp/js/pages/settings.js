@@ -189,7 +189,6 @@ export function pageSettings() {
       });
       if (!r.ok) { err.textContent = r.error || ''; err.hidden = false; return; }
       store.set('salon', r.data);
-      store.set('lang', r.data.lang);
       dispatchEvent(new Event('salon:changed'));
       toast(t('common.saved'), 'ok');
       // @ts-ignore

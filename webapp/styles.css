@@ -57,6 +57,9 @@ body {
 .badge.online { color: var(--ok); }
 .badge.pending { color: var(--warn); }
 .badge:empty { display: none; }
+.seg.lang { flex: none; }
+.seg.lang button { padding: 4px 9px; font-size: 12px; font-weight: 600; }
+@media (max-width: 480px) { #verBadge { display: none; } }   /* номер версии есть и в Настройках */
 .offline-hint { margin: 0 0 10px; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--warn) 18%, var(--surface)); color: var(--warn); font-size: 13px; }
 .j-appt.pending { outline: 2px dashed var(--warn); outline-offset: -2px; }
 

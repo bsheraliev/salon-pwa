@@ -48,6 +48,15 @@ const TEXTS = {
   },
 };
 let L = TEXTS.ru;
+const LANG_KEY = 'salon-client-lang';
+const savedLang = () => { try { return localStorage.getItem(LANG_KEY) || ''; } catch { return ''; } };
+/** Язык клиента: выбранный им самим, иначе язык салона. */
+function applyLang(code) {
+  const l = TEXTS[code] ? code : 'ru';
+  L = TEXTS[l];
+  document.documentElement.lang = l;
+  return l;
+}
 
 /** @type {any} ответ GET /api/client/<slug>: салон, услуги, мастера, дни, я, мои записи */
 let home = null;
@@ -102,7 +111,9 @@ const dayLabel = (date) => { const d = home.days.find((x) => x.date === date); r
 function showHome() {
   const me = home.me;
   const bonus = me.bonusNext ? L.bonusNext : (me.toBonus > 0 ? L.bonusLeft(me.toBonus) : '');
+  const cur = document.documentElement.lang === 'tg' ? 'tg' : 'ru';
   view(`
+    <button class="c-lang" id="lang" type="button">${cur === 'ru' ? 'Тоҷикӣ' : 'Русский'}</button>
     <h1>${esc(home.salon.name)}</h1>
     <p class="c-sub">${esc([home.salon.address, home.salon.phone].filter(Boolean).join(' · '))}</p>
     <button class="primary wide" id="book">${esc(L.book)}</button>
@@ -115,6 +126,12 @@ function showHome() {
         <button class="ghost danger" data-cancel="${esc(a.id)}">${esc(L.cancel)}</button>
       </div>`).join('')}</div>` : `<p class="muted">${esc(L.noAppts)}</p>`}`);
   /** @type {HTMLElement} */ (document.getElementById('book')).onclick = showServices;
+  /** @type {HTMLElement} */ (document.getElementById('lang')).onclick = () => {
+    const next = cur === 'ru' ? 'tg' : 'ru';
+    try { localStorage.setItem(LANG_KEY, next); } catch { /* не сохранится — не страшно */ }
+    applyLang(next);
+    showHome();
+  };
   each('[data-cancel]', async (el) => {
     const go = () => cancel(el.dataset.cancel);
     if (tg?.showConfirm) tg.showConfirm(L.cancelAsk, (yes) => { if (yes) go(); }); else if (confirm(L.cancelAsk)) go();
@@ -229,8 +246,7 @@ async function start() {
   if (!initData) return view(`<p class="c-sub">${esc(L.openInTg)}</p>`);
   const r = await reload();
   if (!r.ok) return view(`<p class="c-sub">${esc(r.status === 404 ? L.noSalon : r.status === 401 ? L.openInTg : (r.error || L.error))}</p>`);
-  L = TEXTS[home.salon.lang] || TEXTS.ru;
-  document.documentElement.lang = home.salon.lang === 'tg' ? 'tg' : 'ru';
+  applyLang(savedLang() || home.salon.lang);
   document.title = home.salon.name;
   showHome();
 }

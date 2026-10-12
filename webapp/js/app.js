@@ -3,7 +3,7 @@
    Новая страница = запись в ROUTES + функция в PAGES. Оба места, иначе selfCheck() отругается. */
 
 import { store } from './store.js';
-import { t, setLang } from './i18n.js';
+import { t, setLang, getLang } from './i18n.js';
 import { apiGet, currentUser, currentSalon, clearSession, outbox, replayOutbox } from './api.js';
 import { toast } from './ui.js';
 import { pageLogin } from './pages/login.js';
@@ -98,9 +98,30 @@ addEventListener('online', () => { paintNet(); replayOutbox(); });
 setInterval(() => { if (outbox().length && currentUser()) replayOutbox(); }, 30_000);
 
 /** Шапка и меню под текущий салон и язык. Вызывается после входа и после смены настроек. */
+/** Язык на этом устройстве: выбранный в шапке; иначе язык салона; иначе язык браузера. */
+const deviceLang = () => store.get('lang') || currentSalon()?.lang
+  || (String(navigator.language || '').toLowerCase().startsWith('tg') ? 'tg' : 'ru');
+
+function paintLang() {
+  document.querySelectorAll('#langSeg button').forEach((b) =>
+    b.classList.toggle('on', /** @type {HTMLElement} */ (b).dataset.lang === getLang()));
+}
+
+/** Переключить язык на этом устройстве и перерисовать текущий экран. */
+function switchLang(l) {
+  if (l === getLang()) return;
+  store.set('lang', l);
+  setLang(l);
+  if (document.body.classList.contains('auth')) showLogin();
+  else { refreshShell(); rerender(); }
+  paintLang();
+  paintNet();
+}
+
 export function refreshShell() {
   const salon = currentSalon();
-  setLang(store.get('lang') || salon?.lang || 'ru');
+  setLang(deviceLang());
+  paintLang();
   $('#brand').textContent = salon?.name || t('app.name');
   // @ts-ignore — константа из js/version.js
   $('#verBadge').textContent = String(self.APP_VERSION || '');
@@ -126,6 +147,7 @@ function showLogin() {
   document.body.classList.add('auth');
   $('#sidebar').innerHTML = '';
   $('#brand').textContent = t('app.name');
+  paintLang();
   const page = $('#page');
   page.innerHTML = '';
   page.appendChild(pageLogin({ onDone: () => { document.body.classList.remove('auth'); boot(); } }));
@@ -140,8 +162,11 @@ function boot() {
 
 async function start() {
   store.init();
-  setLang(store.get('lang') || currentSalon()?.lang || 'ru');
+  setLang(deviceLang());
   selfCheck();
+  document.querySelectorAll('#langSeg button').forEach((b) => {
+    /** @type {HTMLElement} */ (b).onclick = () => switchLang(/** @type {HTMLElement} */ (b).dataset.lang);
+  });
   $('#burger').onclick = () => $('#sidebar').classList.contains('open') ? closeMenu() : openMenu();
   $('#scrim').onclick = closeMenu;
   addEventListener('hashchange', () => render(location.hash.slice(1) || 'journal'));

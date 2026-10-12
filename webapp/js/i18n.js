@@ -104,7 +104,7 @@ const RU = {
   'services.activeHint': 'Скрытая услуга не предлагается при записи, но остаётся в старых записях.',
 
   'settings.title': 'Настройки', 'settings.salon': 'Салон', 'settings.salonName': 'Название', 'settings.address': 'Адрес',
-  'settings.tz': 'Часовой пояс', 'settings.slotStep': 'Шаг сетки записи, мин', 'settings.lang': 'Язык',
+  'settings.tz': 'Часовой пояс', 'settings.slotStep': 'Шаг сетки записи, мин', 'settings.lang': 'Язык салона: бот и напоминания',
   'settings.users': 'Пользователи', 'settings.newUser': 'Новый пользователь', 'settings.role': 'Роль',
   'settings.linkStaff': 'Карточка мастера', 'settings.noLink': '— не привязывать —',
   'settings.usersHint': 'Администратор ведёт журнал и справочники, мастер видит журнал.',
@@ -215,7 +215,7 @@ const TG = {
   'rep.hint': 'Сарборӣ — соатҳои банд (омаданд + қайд шуда) нисбат ба соатҳои корӣ аз рӯи ҷадвал дар давра. Даромад — аз рӯи ташрифҳои анҷомёфта, бо нархи хизмат дар лаҳзаи қайд. Бозгашт — ҳиссаи мизоҷони давра, ки ташрифи аввалашон пештар буд.',
 
   'settings.title': 'Танзимот', 'settings.salon': 'Салон', 'settings.salonName': 'Ном', 'settings.address': 'Суроға',
-  'settings.tz': 'Минтақаи вақт', 'settings.slotStep': 'Қадами ҷадвали қайд, дақ.', 'settings.lang': 'Забон',
+  'settings.tz': 'Минтақаи вақт', 'settings.slotStep': 'Қадами ҷадвали қайд, дақ.', 'settings.lang': 'Забони салон: бот ва хотиррасонӣ',
   'settings.users': 'Корбарон', 'settings.newUser': 'Корбари нав', 'settings.role': 'Нақш',
   'settings.linkStaff': 'Корти усто', 'settings.noLink': '— пайваст накардан —',
   'settings.usersHint': 'Маъмур ҷадвал ва маълумотномаҳоро пеш мебарад, усто ҷадвалро мебинад.',
