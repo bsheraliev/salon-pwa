@@ -10,7 +10,8 @@ services:
     region: frankfurt
     rootDir: .
     plan: free
-    buildCommand: npm --prefix server ci
+    # --omit=dev: средства для тестов (vitest и его цепочка) на боевой сервер не ставим
+    buildCommand: npm --prefix server ci --omit=dev
     startCommand: node server/src/server.js
     autoDeploy: true
     healthCheckPath: /api/health
