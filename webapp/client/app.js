@@ -125,7 +125,7 @@ function showHome() {
           <small class="muted">${esc(a.serviceName)} · ${esc(a.staffName)} · ${esc(a.isBonus ? L.bonusThis : money(a.price))}</small></span>
         <button class="ghost danger" data-cancel="${esc(a.id)}">${esc(L.cancel)}</button>
       </div>`).join('')}</div>` : `<p class="muted">${esc(L.noAppts)}</p>`}`);
-  /** @type {HTMLElement} */ (document.getElementById('book')).onclick = showServices;
+  /** @type {HTMLElement} */ (document.getElementById('book')).onclick = startBooking;
   /** @type {HTMLElement} */ (document.getElementById('lang')).onclick = () => {
     const next = cur === 'ru' ? 'tg' : 'ru';
     try { localStorage.setItem(LANG_KEY, next); } catch { /* не сохранится — не страшно */ }
@@ -146,23 +146,45 @@ async function cancel(id) {
   showHome();
 }
 
+/* Где выбора нет — выбор не предлагаем: одна услуга и один мастер подставляются сами, а «Назад»
+   ведёт на последний экран, который клиент действительно видел. */
+const oneService = () => home.services.length === 1;
+const oneStaff = () => home.staff.length === 1;
+
+function startBooking() {
+  if (!oneService()) return showServices();
+  pick.service = home.services[0];
+  afterService();
+}
+
+function afterService() {
+  if (!oneStaff()) return showStaff();
+  pick.staffId = home.staff[0].id;
+  pick.day = pick.day || home.days[0].date;
+  showTime();
+}
+
 function showServices() {
   view(`<h1>${esc(L.pickService)}</h1><div class="c-list">${home.services.map((s) => `
     <button class="c-item" data-id="${esc(s.id)}"><span class="grow"><b>${esc(s.name)}</b><small>${s.durationMin} ${esc(L.min)}</small></span><span>${esc(money(s.price))}</span></button>`).join('')}</div>`, showHome);
-  each('.c-item', (el) => { pick.service = home.services.find((s) => s.id === el.dataset.id); showStaff(); });
+  each('.c-item', (el) => { pick.service = home.services.find((s) => s.id === el.dataset.id); afterService(); });
 }
 
 function showStaff() {
   view(`<h1>${esc(L.pickStaff)}</h1><div class="c-list">
     <button class="c-item" data-id=""><span class="grow"><b>${esc(L.anyStaff)}</b><small>${esc(L.anyStaffSub)}</small></span></button>
-    ${home.staff.map((s) => `<button class="c-item" data-id="${esc(s.id)}"><span class="grow"><b>${esc(s.name)}</b></span></button>`).join('')}</div>`, showServices);
+    ${home.staff.map((s) => `<button class="c-item" data-id="${esc(s.id)}"><span class="grow"><b>${esc(s.name)}</b></span></button>`).join('')}</div>`, oneService() ? showHome : showServices);
   each('.c-item', (el) => { pick.staffId = el.dataset.id || ''; pick.day = pick.day || home.days[0].date; showTime(); });
 }
 
 async function showTime() {
+  // Что именно записываем — строкой под заголовком: при пропущенных шагах клиент этого ещё не видел.
+  const staffName = pick.staffId ? (home.staff.find((s) => s.id === pick.staffId)?.name || '') : '';
+  const what = [pick.service.name, `${pick.service.durationMin} ${L.min}`, money(pick.service.price), staffName].filter(Boolean).join(' · ');
   view(`<h1>${esc(L.pickTime)}</h1>
+    <p class="c-sub">${esc(what)}</p>
     <div class="c-days">${home.days.map((d) => `<button class="c-day${d.date === pick.day ? ' on' : ''}" data-day="${esc(d.date)}"><small>${esc(L.wd[d.weekday])}</small>${Number(d.date.slice(8))}</button>`).join('')}</div>
-    <div id="slots"><p class="muted">${esc(L.loading)}</p></div>`, showStaff);
+    <div id="slots"><p class="muted">${esc(L.loading)}</p></div>`, !oneStaff() ? showStaff : !oneService() ? showServices : showHome);
   each('.c-day', (el) => { pick.day = el.dataset.day || pick.day; showTime(); });
   const day = pick.day;
   const r = await api(`/slots?date=${day}&serviceId=${pick.service.id}${pick.staffId ? `&staffId=${pick.staffId}` : ''}`);
