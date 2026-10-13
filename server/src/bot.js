@@ -160,10 +160,34 @@ async function onCallback(q, now) {
 
   if (data === 'menu') { await save('menu', {}); return show(L.menu(salon.name), mainKeyboard(L, salon)); }
 
+  /* Где выбора нет — выбор не предлагаем. Шаг «мастер»: один мастер подставляется сам, и бот сразу
+     спрашивает день. `head` — строка об услуге, если её шаг тоже был пропущен: клиент должен видеть,
+     на что записывается. */
+  const stepStaff = async (service, patch = {}, head = '') => {
+    const staff = await repo.listStaff(salon.id);
+    if (!staff.length) return show(L.noStaff, menuKeyboard(L));
+    if (staff.length === 1) {
+      await save('day', { ...patch, serviceId: service.id, staffId: staff[0].id });
+      const line = `${head || `<b>${esc(service.name)}</b>`}, ${L.masterWord} ${esc(staff[0].name)}`;
+      return show(`${line}\n\n${L.pickDay}`, dayKeyboard(salon, now, L));
+    }
+    await save('staff', { ...patch, serviceId: service.id });
+    return show(`${head ? `${head}\n\n` : ''}${L.pickStaff}`, inline([
+      [btn(L.anyStaff, 'staff:any')],
+      ...chunk(staff.map((st) => btn(st.name, `staff:${st.id}`)), 2),
+      [btn(L.toMenu, 'menu')],
+    ]));
+  };
+
   if (data === 'book') {
     const services = await repo.listServices(salon.id);
     if (!services.length) return show(L.noServices, menuKeyboard(L));
-    await save('svc', { moveId: undefined, staffId: undefined, day: undefined });
+    const reset = { moveId: undefined, staffId: undefined, day: undefined };
+    if (services.length === 1) {
+      const sv = services[0];
+      return stepStaff(sv, reset, `<b>${esc(sv.name)}</b> · ${sv.durationMin} ${L.min} · ${sv.price} ${L.som}`);
+    }
+    await save('svc', reset);
     return show(L.pickService, inline([
       ...services.map((sv) => [btn(`${sv.name} · ${sv.durationMin} ${L.min} · ${sv.price} ${L.som}`, `svc:${sv.id}`)]),
       [btn(L.toMenu, 'menu')],
@@ -171,14 +195,9 @@ async function onCallback(q, now) {
   }
 
   if (data.startsWith('svc:')) {
-    const staff = await repo.listStaff(salon.id);
-    if (!staff.length) return show(L.noStaff, menuKeyboard(L));
-    await save('staff', { serviceId: data.slice(4) });
-    return show(L.pickStaff, inline([
-      [btn(L.anyStaff, 'staff:any')],
-      ...chunk(staff.map((st) => btn(st.name, `staff:${st.id}`)), 2),
-      [btn(L.toMenu, 'menu')],
-    ]));
+    const service = await repo.getService(salon.id, data.slice(4));
+    if (!service || !service.active) return show(L.stale, menuKeyboard(L));
+    return stepStaff(service);
   }
 
   if (data.startsWith('staff:')) {

@@ -27,6 +27,9 @@ beforeAll(async () => {
   });
   await tgm.getMe();
   ({ token: t, staff, service } = await seedSalon(api));
+  // Вторые услуга и мастер — чтобы в основном сценарии был настоящий выбор (с одним вариантом шаг пропускается).
+  await api('POST', '/api/services', { name: 'Окрашивание', durationMin: 120, price: 300 }, t);
+  await api('POST', '/api/staff', { name: 'Мастер Зарина', color: '#60a5fa' }, t);
   salon = (await api('GET', '/api/salon', undefined, t)).body.data;
 });
 afterAll(async () => close());
@@ -210,6 +213,37 @@ describe('сценарий записи', () => {
     expect(last().body.text).toContain('ҳоло хизмат барои қайд нест');
     await text('/stop', 555003);
     expect(last().body.text).toContain('Хабарҳои салон дигар');
+  });
+
+  it('одна услуга и один мастер — выбор не предлагается, бот сразу спрашивает день', async () => {
+    const solo = await seedSalon(api);
+    const soloSalon = (await api('GET', '/api/salon', undefined, solo.token)).body.data;
+    const chat = 555004;
+    await text(`/start ${soloSalon.slug}`, chat);
+    await press('book', chat);
+    expect(buttons().filter((b) => b.callback_data.startsWith('day:'))).toHaveLength(7);
+    expect(buttons().some((b) => b.callback_data.startsWith('svc:') || b.callback_data.startsWith('staff:'))).toBe(false);
+    expect(last().body.text).toContain('Стрижка');          // на что записываемся — видно без шага выбора
+    expect(last().body.text).toContain('Мастер Анна');
+    expect(last().body.text).toContain('На какой день?');
+
+    await press(`day:${monday}`, chat);
+    const slots = buttons().filter((b) => b.callback_data.startsWith('slot:'));
+    expect(slots[0].text).toBe('09:00');                     // мастер известен — имя в кнопке не нужно
+    expect(slots[0].callback_data).toBe(`slot:${solo.staff.id}:540`);
+  });
+
+  it('одна услуга, мастеров двое — спрашиваем только мастера', async () => {
+    const duo = await seedSalon(api);
+    await api('POST', '/api/staff', { name: 'Мастер Зарина', color: '#60a5fa' }, duo.token);
+    const duoSalon = (await api('GET', '/api/salon', undefined, duo.token)).body.data;
+    const chat = 555005;
+    await text(`/start ${duoSalon.slug}`, chat);
+    await press('book', chat);
+    expect(last().body.text).toContain('Стрижка');
+    expect(last().body.text).toContain('К кому записать?');
+    expect(buttons().some((b) => b.callback_data === 'staff:any')).toBe(true);
+    expect(buttons().some((b) => b.callback_data.startsWith('svc:'))).toBe(false);
   });
 
   it('любой мастер: слоты подписаны именем мастера', async () => {
