@@ -34,7 +34,7 @@ export function pageLogin({ onDone }) {
       </form>
 
       <p class="err" id="err" hidden></p>
-      <p class="muted" style="text-align:center;margin-top:12px"><a href="policy.html" target="_blank" rel="noopener">${esc(t('settings.policy'))}</a></p>
+      <p class="muted" style="text-align:center;margin-top:12px"><a href="guide.html">${esc(t('nav.guide'))}</a> · <a href="policy.html" target="_blank" rel="noopener">${esc(t('settings.policy'))}</a></p>
     </div>`;
 
   const $ = (s) => /** @type {HTMLInputElement} */ (el.querySelector(s));

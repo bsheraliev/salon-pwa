@@ -74,6 +74,12 @@ function buildMenu() {
     b.onclick = () => go(r.id);
     nav.appendChild(b);
   }
+  // Проводник — отдельная страница (webapp/guide.html), не раздел приложения: в ROUTES не входит.
+  const g = document.createElement('a');
+  g.href = 'guide.html';
+  g.className = 'guide-link';
+  g.textContent = t('nav.guide');
+  nav.appendChild(g);
 }
 
 const openMenu  = () => { $('#sidebar').classList.add('open'); $('#scrim').hidden = false; };

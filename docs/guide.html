@@ -1,0 +1,467 @@
+<title>Проводник «Запись в салон»</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Мастер по центру: две дорожки (салон / клиент), лента шагов, мини-экран телефона рядом с текстом, назад/дальше.
+   Исходник — docs/guide.html; webapp/guide.html собирает scripts/build-guide.js. */
+:root{
+  --bg:#f8f3f5; --surface:#ffffff; --surface-2:#f1e7ec; --line:#e3d2da;
+  --fg:#22161c; --muted:#6b5862; --accent:#c42e66; --accent-2:#e0457b; --accent-ink:#ffffff;
+  --warn:#9a4a12;
+  /* мини-экраны — всегда в настоящих цветах приложения и Telegram, в обеих темах */
+  --app-bg:#120a0e; --app-panel:#1c1218; --app-panel2:#2a1c23; --app-line:#3a2832;
+  --app-fg:#f5eef1; --app-muted:#b3a0a9; --app-accent:#e0457b; --app-ok:#22c55e; --app-warn:#f59e0b; --app-red:#ef4444;
+  --tg-bg:#0e1621; --tg-head:#17212b; --tg-in:#182533; --tg-out:#2b5278; --tg-btn:#1f2d3b;
+  --tg-fg:#f2f4f6; --tg-muted:#7f91a4; --tg-link:#6ab3f3;
+  --ma-bg:#232e3c; --ma-card:#1b2330; --ma-line:#34404f;
+  --frame:#0b0609; --frame-edge:#2a1a22;
+  --r:18px; --r-sm:12px;
+  --font-display:'Unbounded','Golos Text',system-ui,sans-serif;
+  --font-body:'Golos Text',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
+  --bg:#140c10; --surface:#1d1318; --surface-2:#2a1c23; --line:#3d2a34;
+  --fg:#f5eef1; --muted:#b9a6af; --accent:#f06a99; --accent-2:#e0457b; --accent-ink:#1a0710;
+  --warn:#f5a25c; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#140c10; --surface:#1d1318; --surface-2:#2a1c23; --line:#3d2a34;
+  --fg:#f5eef1; --muted:#b9a6af; --accent:#f06a99; --accent-2:#e0457b; --accent-ink:#1a0710;
+  --warn:#f5a25c; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);line-height:1.5;-webkit-font-smoothing:antialiased}
+.wrap{max-width:880px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:22px 40px}
+
+/* шапка */
+.top{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(150deg,var(--accent-2),#8a1f48);
+  display:grid;place-items:center;flex:none;color:#fff;font:700 15px var(--font-display)}
+.ttl{font-family:var(--font-display);font-weight:700;font-size:clamp(17px,4.4vw,22px);letter-spacing:-.01em;line-height:1.15;text-wrap:balance}
+.sub{color:var(--muted);font-size:13px;margin-top:2px}
+.theme{margin-left:auto;flex:none;border:1px solid var(--line);background:var(--surface);color:var(--muted);
+  width:40px;height:40px;border-radius:12px;cursor:pointer;font-size:17px;display:grid;place-items:center}
+.theme:hover{color:var(--fg);border-color:var(--accent)}
+
+/* дорожки */
+.tabs{display:flex;gap:6px;background:var(--surface-2);padding:5px;border-radius:15px;border:1px solid var(--line);margin-bottom:16px}
+.tab{flex:1;min-width:0;border:0;background:transparent;color:var(--muted);font:600 14.5px var(--font-body);
+  padding:10px 8px;border-radius:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;
+  transition:background .18s,color .18s}
+.tab[aria-selected="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 0 var(--line)}
+.tab .ic{font-size:16px;flex:none}
+@media (max-width:430px){ .tab{font-size:13px;padding:9px 5px;gap:5px} }
+
+/* прогресс */
+.rail{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.dots{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:0}
+.dot{width:24px;height:6px;border-radius:99px;background:var(--line);border:0;padding:0;cursor:pointer;transition:background .2s,width .2s}
+.dot.done{background:var(--accent)}
+.dot.now{background:var(--accent);width:40px}
+.count{font:500 12px var(--font-mono);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* сцена */
+.stage{display:grid;grid-template-columns:236px 1fr;gap:28px;align-items:center;background:var(--surface);
+  border:1px solid var(--line);border-radius:var(--r);padding:24px;min-height:478px}
+@media (max-width:640px){ .stage{grid-template-columns:1fr;gap:18px;padding:18px;text-align:center;min-height:0} }
+.stepwrap{min-width:0;animation:fade .32s ease both}
+.reduce .stepwrap{animation:none}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.eyebrow{font-size:11.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--accent);font-weight:700;margin-bottom:8px}
+.stitle{font-family:var(--font-display);font-weight:600;font-size:clamp(19px,4.8vw,24px);letter-spacing:-.01em;
+  line-height:1.2;text-wrap:balance;margin:0 0 10px}
+.sdesc{font-size:15.5px;margin:0 0 14px;max-width:48ch}
+.note{display:flex;gap:9px;align-items:flex-start;background:var(--surface-2);border:1px solid var(--line);
+  border-radius:var(--r-sm);padding:11px 13px;font-size:13.5px;color:var(--muted);text-align:left;max-width:48ch}
+@media (max-width:640px){ .sdesc,.note{margin-inline:auto} }
+.note.warn{border-color:color-mix(in srgb,var(--warn) 45%,var(--line));background:color-mix(in srgb,var(--warn) 9%,var(--surface));color:var(--fg)}
+.note .nic{flex:none;font-size:15px;line-height:1.3}
+
+/* телефон */
+.phone{justify-self:center;width:228px;flex:none}
+.frame{position:relative;background:var(--frame);border-radius:31px;padding:9px;
+  box-shadow:0 14px 34px rgba(40,10,25,.28),inset 0 0 0 1.5px var(--frame-edge)}
+.scr{background:var(--app-bg);border-radius:23px;overflow:hidden;height:412px;position:relative;color:var(--app-fg);
+  font-size:10px;line-height:1.35;display:flex;flex-direction:column;text-align:left;font-family:var(--font-body)}
+@media (max-width:640px){ .phone{width:192px} .frame{border-radius:26px;padding:7px} .scr{height:346px;border-radius:20px} }
+
+/* — приложение салона — */
+.at{display:flex;align-items:center;gap:5px;padding:14px 8px 7px;border-bottom:1px solid var(--app-line);flex:none;background:var(--app-panel)}
+.at .bg{font-size:11px;color:var(--app-muted);flex:none}
+.at b{flex:1;min-width:0;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg{display:flex;border:1px solid var(--app-line);border-radius:7px;overflow:hidden;flex:none}
+.seg span{font-size:7px;font-weight:700;padding:2px 4px;color:var(--app-muted)}
+.seg span.on{background:var(--app-accent);color:#fff}
+.net{font-size:6.5px;color:var(--app-ok);border:1px solid var(--app-line);border-radius:99px;padding:1px 4px;flex:none}
+.ab{padding:8px;flex:1;overflow:hidden;display:flex;flex-direction:column;gap:6px;min-height:0}
+.h{font-size:12px;font-weight:700}
+.muted{color:var(--app-muted);font-size:7.5px}
+.row{display:flex;gap:5px;align-items:center}
+.row>.grow{flex:1;min-width:0}
+.btn-a{background:var(--app-accent);color:#fff;font-weight:700;font-size:8.5px;text-align:center;padding:6px 8px;border-radius:8px}
+.btn-g{background:var(--app-panel2);border:1px solid var(--app-line);font-size:8px;text-align:center;padding:5px 7px;border-radius:8px}
+.fld{display:flex;flex-direction:column;gap:2px}
+.fld small{font-size:7px;color:var(--app-muted)}
+.inp{background:var(--app-panel2);border:1px solid var(--app-line);border-radius:7px;padding:5px 6px;font-size:8.5px;min-height:21px}
+.inp.ph{color:var(--app-muted)}
+.card{background:var(--app-panel);border:1px solid var(--app-line);border-radius:10px;padding:7px;display:flex;flex-direction:column;gap:5px}
+.li{display:flex;align-items:center;gap:6px;background:var(--app-panel);border:1px solid var(--app-line);border-radius:8px;padding:5px 7px;font-size:8.5px}
+.li .grow{flex:1;min-width:0}
+.li small{display:block;font-size:7px;color:var(--app-muted)}
+.pill{font-size:6.5px;font-weight:700;border-radius:99px;padding:1px 5px;border:1px solid var(--app-line);color:var(--app-muted);flex:none}
+.pill.ok{border-color:var(--app-ok);color:var(--app-ok)}
+.pill.ac{border-color:var(--app-accent);color:var(--app-accent)}
+.pill.warn{border-color:var(--app-warn);color:var(--app-warn)}
+.sw{width:9px;height:9px;border-radius:3px;flex:none}
+.chk{display:flex;align-items:center;gap:5px;font-size:8px}
+.chk i{width:9px;height:9px;border-radius:3px;border:1px solid var(--app-muted);flex:none}
+.chk i.on{background:var(--app-accent);border-color:var(--app-accent)}
+.tabs-a{display:flex;gap:3px}
+.tabs-a span{font-size:7.5px;border:1px solid var(--app-line);border-radius:6px;padding:2px 6px;color:var(--app-muted)}
+.tabs-a span.on{background:var(--app-panel2);color:var(--app-fg)}
+/* журнал */
+.jr{display:grid;grid-template-columns:22px 1fr 1fr;border:1px solid var(--app-line);border-radius:9px;overflow:hidden;flex:1;min-height:0}
+.jr .hd{font-size:7.5px;font-weight:700;padding:4px;border-bottom:1px solid var(--app-line);border-left:1px solid var(--app-line);display:flex;gap:3px;align-items:center}
+.jr .hd:first-child{border-left:0}
+.jr .tc{font-size:6.5px;color:var(--app-muted);text-align:right;padding-right:3px}
+.jr .col{position:relative;border-left:1px solid var(--app-line);background:repeating-linear-gradient(var(--app-bg) 0 27px,var(--app-line) 27px 28px)}
+.jr .times{display:flex;flex-direction:column}
+.jr .times span{height:28px;font-size:6.5px;color:var(--app-muted);text-align:right;padding:1px 3px 0 0}
+.ap{position:absolute;left:2px;right:2px;border-radius:5px;padding:2px 4px;font-size:7px;line-height:1.25;border-left:3px solid}
+.ap b{display:block;font-size:7.5px}
+.ap.done{opacity:.7}
+.free{position:absolute;left:2px;right:2px;border:1px dashed var(--app-accent);border-radius:5px;font-size:7px;color:var(--app-accent);
+  display:grid;place-items:center}
+/* модалка */
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--app-panel);border-radius:14px 14px 0 0;border-top:1px solid var(--app-line);
+  padding:9px 8px 11px;display:flex;flex-direction:column;gap:5px;box-shadow:0 -14px 30px rgba(0,0,0,.6)}
+.dl{display:grid;grid-template-columns:auto 1fr;gap:2px 7px;font-size:8px}
+.dl dt{color:var(--app-muted)} .dl dd{margin:0}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+/* отчёт */
+.kpi{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.kpi div{background:var(--app-panel);border:1px solid var(--app-line);border-radius:9px;padding:6px}
+.kpi small{display:block;font-size:7px;color:var(--app-muted)}
+.kpi b{font-size:13px;font-variant-numeric:tabular-nums}
+.bar{height:4px;border-radius:99px;background:var(--app-panel2);overflow:hidden;margin-top:3px}
+.bar i{display:block;height:100%;background:var(--app-accent)}
+.qr{width:62px;height:62px;border-radius:6px;background:#fff;padding:5px;flex:none}
+.qr i{display:block;width:100%;height:100%;
+  background:conic-gradient(#111 25%,#fff 0 50%,#111 0 75%,#fff 0) 0 0/10px 10px}
+
+/* — Telegram: чат с ботом — */
+.tgh{display:flex;align-items:center;gap:6px;padding:14px 8px 7px;background:var(--tg-head);flex:none;color:var(--tg-fg)}
+.tgh .av{width:20px;height:20px;border-radius:99px;background:linear-gradient(150deg,#e0457b,#8a1f48);flex:none;display:grid;place-items:center;font-size:8px;font-weight:700;color:#fff}
+.tgh b{display:block;font-size:9.5px}
+.tgh small{display:block;font-size:7px;color:var(--tg-muted)}
+.chat{flex:1;background:var(--tg-bg);padding:8px 7px;display:flex;flex-direction:column;gap:5px;justify-content:flex-end;overflow:hidden;color:var(--tg-fg);min-height:0}
+.bb{max-width:86%;background:var(--tg-in);border-radius:10px 10px 10px 3px;padding:5px 7px;font-size:8.5px;align-self:flex-start}
+.bb.me{background:var(--tg-out);border-radius:10px 10px 3px 10px;align-self:flex-end}
+.bb .t{display:block;text-align:right;font-size:6px;color:var(--tg-muted);margin-top:1px}
+.kb{display:grid;gap:3px;align-self:stretch}
+.kb .r{display:grid;gap:3px;grid-auto-flow:column;grid-auto-columns:1fr}
+.kb span{background:var(--tg-btn);border-radius:7px;padding:5px 4px;font-size:7.5px;text-align:center;color:var(--tg-fg)}
+.tgin{flex:none;background:var(--tg-head);padding:6px 8px 9px;font-size:8px;color:var(--tg-muted)}
+
+/* — Telegram: приложение клиента (Mini App) — */
+.mah{display:flex;align-items:center;gap:8px;padding:14px 9px 8px;background:var(--ma-bg);border-bottom:1px solid var(--ma-line);flex:none;color:var(--tg-fg)}
+.mah b{flex:1;font-size:10px}
+.mah span{color:var(--tg-muted);font-size:9px}
+.mab{flex:1;background:var(--ma-bg);padding:8px;display:flex;flex-direction:column;gap:6px;overflow:hidden;color:var(--tg-fg);min-height:0}
+.mab .back{color:var(--tg-link);font-size:8px}
+.mab h4{margin:0;font-size:11px}
+.mab .sub{font-size:7.5px;color:var(--tg-muted);margin:0}
+.mi{background:var(--ma-card);border:1px solid var(--ma-line);border-radius:9px;padding:7px;font-size:8.5px;display:flex;align-items:center;gap:5px}
+.mi .grow{flex:1;min-width:0}
+.mi small{display:block;font-size:7px;color:var(--tg-muted)}
+.mbtn{background:var(--tg-link);color:#0b1520;font-weight:700;text-align:center;font-size:8.5px;padding:7px;border-radius:9px}
+.days{display:flex;gap:3px}
+.days span{flex:1;background:var(--ma-card);border:1px solid var(--ma-line);border-radius:6px;text-align:center;font-size:6.5px;padding:3px 0;color:var(--tg-muted)}
+.days span b{display:block;font-size:9px;color:var(--tg-fg)}
+.days span.on{background:var(--app-accent);border-color:var(--app-accent);color:#fff}
+.days span.on b{color:#fff}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}
+.chips span{background:var(--ma-card);border:1px solid var(--ma-line);border-radius:99px;text-align:center;font-size:7.5px;padding:3px 0}
+.ma-chk{display:flex;gap:5px;font-size:7.5px;color:var(--tg-muted);align-items:flex-start}
+.ma-chk i{width:9px;height:9px;border-radius:3px;background:var(--tg-link);flex:none;margin-top:1px}
+
+/* подсветка: куда нажать */
+.hl{position:relative;outline:1.5px solid #fff;outline-offset:1px;box-shadow:0 0 0 4px color-mix(in srgb,var(--app-accent) 55%,transparent)}
+.hl::after{content:"";position:absolute;right:6px;top:50%;margin-top:-11px;width:22px;height:22px;border-radius:99px;
+  border:2px solid #fff;box-shadow:0 0 0 3px color-mix(in srgb,var(--app-accent) 50%,transparent);animation:tap 1.5s ease-out infinite;pointer-events:none;z-index:4}
+.hl.mid::after{right:50%;margin-right:-11px}
+.reduce .hl::after{animation:none;opacity:.85}
+@keyframes tap{0%{transform:scale(.6);opacity:1}70%{transform:scale(1.25);opacity:.3}100%{transform:scale(1.35);opacity:0}}
+
+/* навигация */
+.nav{display:flex;align-items:center;gap:12px;margin-top:18px}
+.btn{font:700 15px var(--font-body);border-radius:12px;padding:13px 20px;cursor:pointer;border:1px solid var(--line);
+  background:var(--surface);color:var(--fg);transition:border-color .15s,background .15s}
+.btn:hover:not(:disabled){border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);margin-left:auto}
+.btn.primary.done{background:var(--surface);color:var(--accent)}
+.btn:focus-visible,.tab:focus-visible,.dot:focus-visible,.theme:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.foot{margin-top:22px;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.65}
+.foot a{color:var(--accent);font-family:var(--font-mono);font-size:12px;overflow-wrap:anywhere}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <span class="logo" aria-hidden="true">З</span>
+    <div>
+      <div class="ttl">Как работать с записью</div>
+      <div class="sub">«Запись в салон» · пошагово</div>
+    </div>
+    <button class="theme" id="theme" aria-label="Сменить тему">◐</button>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Что вам нужно">
+    <button class="tab" id="tab-salon" role="tab" aria-selected="true" aria-controls="stage"><span class="ic">💇</span><span>Я веду салон</span></button>
+    <button class="tab" id="tab-clients" role="tab" aria-selected="false" aria-controls="stage"><span class="ic">💬</span><span>Как записываются клиенты</span></button>
+  </div>
+
+  <div class="rail">
+    <div class="dots" id="dots"></div>
+    <div class="count" id="count"></div>
+  </div>
+
+  <section class="stage" id="stage">
+    <div class="phone"><div class="frame"><div class="scr" id="screen"></div></div></div>
+    <div class="stepwrap" id="stepwrap">
+      <div class="eyebrow" id="eyebrow"></div>
+      <h2 class="stitle" id="stitle"></h2>
+      <p class="sdesc" id="sdesc"></p>
+      <div id="noteSlot"></div>
+    </div>
+  </section>
+
+  <div class="nav">
+    <button class="btn" id="prev">← Назад</button>
+    <button class="btn primary" id="next">Дальше →</button>
+  </div>
+
+  <p class="foot">
+    Приложение салона: <a href="https://salon-api-5pjf.onrender.com/">salon-api-5pjf.onrender.com</a><br>
+    Бот для клиентов: <a href="https://t.me/AppointmentApp_bot">t.me/AppointmentApp_bot</a><br>
+    На экранах — демо-салон «Ситора». Названия кнопок совпадают с приложением.
+  </p>
+</div>
+
+<script>
+"use strict";
+const $=(s)=>document.querySelector(s);
+
+/* ── кусочки мини-экранов ── */
+const appTop=(title,lang)=>`<div class="at"><span class="bg">☰</span><b>${title}</b><span class="seg ${lang?'hl mid':''}"><span class="on">РУ</span><span>ТҶ</span></span><span class="net">сеть есть</span></div>`;
+const body=(inner)=>`<div class="ab">${inner}</div>`;
+const tgHead=()=>`<div class="tgh"><span>‹</span><span class="av">З</span><div><b>Запись на приём</b><small>бот</small></div></div>`;
+const chat=(inner)=>`<div class="chat">${inner}</div><div class="tgin">Сообщение…</div>`;
+const bb=(t,me,time)=>`<div class="bb ${me?'me':''}">${t}<span class="t">${time||'10:24'}</span></div>`;
+const kb=(rows)=>`<div class="kb">${rows.map((r)=>`<div class="r">${r.map((x)=>Array.isArray(x)?`<span class="hl mid">${x[0]}</span>`:`<span>${x}</span>`).join('')}</div>`).join('')}</div>`;
+const maHead=()=>`<div class="mah"><span>←</span><b>Запись на приём</b><span>˅</span><span>⋮</span></div>`;
+const ma=(inner)=>`<div class="mab">${inner}</div>`;
+const li=(name,sub,right)=>`<div class="li"><span class="grow">${name}${sub?`<small>${sub}</small>`:''}</span>${right||''}</div>`;
+const fld=(label,value,ph)=>`<div class="fld"><small>${label}</small><div class="inp ${ph?'ph':''}">${value}</div></div>`;
+
+/* журнал на день: колонки Анна и Зарина, 09:00–14:00 */
+function journal(extra){
+  const ap=(y,h,color,name,svc,cls)=>`<div class="ap ${cls||''}" style="top:${y}px;height:${h}px;background:color-mix(in srgb,${color} 22%,var(--app-bg));border-color:${color}"><b>${name}</b>${svc}</div>`;
+  return `<div class="jr">
+    <div class="hd"></div>
+    <div class="hd"><span class="sw" style="background:#f472b6"></span>Анна</div>
+    <div class="hd"><span class="sw" style="background:#60a5fa"></span>Зарина</div>
+    <div class="times">${['09','10','11','12','13','14','15','16'].map((h)=>`<span>${h}:00</span>`).join('')}</div>
+    <div class="col">${ap(0,28,'#f472b6','Нигора','Стрижка','done')}${ap(56,42,'#f472b6','Мадина','Окрашивание')}${extra==='anna'?`<div class="free hl mid" style="top:112px;height:28px">+ записать</div>`:''}</div>
+    <div class="col">${ap(28,28,'#60a5fa','Шахло','Маникюр')}${ap(98,28,'#60a5fa','Парвина','Маникюр')}</div>
+  </div>`;
+}
+
+const TRACKS={
+salon:[
+ {eye:'Шаг 1',t:'Создайте салон',d:'Откройте приложение по ссылке и нажмите «Новый салон»: название, ваше имя, телефон и пароль. Телефон — ваш логин. Кто создал салон, тот его владелец.',
+  note:['📲','Поставьте на главный экран, будет значок как у обычного приложения. iPhone: «Поделиться» → «На экран Домой». Android: меню ⋮ → «Установить приложение».'],
+  scr:appTop('Запись в салон')+body(`<div class="tabs-a"><span>Вход</span><span class="on">Новый салон</span></div>
+    ${fld('Название салона','Салон «Ситора»')}${fld('Ваше имя','Ситора')}${fld('Телефон','900 000 001')}${fld('Пароль','••••••••')}
+    <div class="muted">Вы станете владельцем салона и сможете добавить администраторов и мастеров.</div>
+    <div class="btn-a hl mid">Создать салон</div>`)},
+
+ {eye:'Шаг 2',t:'Добавьте услуги',d:'Раздел «Услуги» → «Новая услуга»: название, длительность и цена. Длительность решает, сколько места запись займёт в журнале и какое время предложить клиенту.',
+  note:['🙈','Услугу, которую больше не делаете, скройте галочкой. Её не будет при записи, а в старых визитах она останется.'],
+  scr:appTop('Услуги')+body(`<div class="row"><span class="h grow">Услуги</span><span class="btn-a hl mid">+ Новая услуга</span></div>
+    ${li('Стрижка','60 мин','<b>100 сом.</b>')}${li('Окрашивание','120 мин','<b>300 сом.</b>')}${li('Маникюр','60 мин','<b>80 сом.</b>')}${li('Укладка','40 мин','<b>60 сом.</b>')}
+    <div class="chk"><i></i>показать скрытые</div>`)},
+
+ {eye:'Шаг 3',t:'Мастера и их график',d:'Раздел «Мастера» → «Новый мастер» и цвет для журнала. Затем «График»: рабочие дни и часы. Отпуск или больничный отметьте кнопкой «Добавить выходной», и на эти дни запись закроется.',
+  note:['💳','На бесплатном тарифе работает один мастер. Больше мастеров и рассылки открывает тариф Про.'],
+  scr:appTop('Мастера')+body(`<div class="h">График: Анна</div>
+    ${[['Пн','09:00 – 18:00',1],['Вт','09:00 – 18:00',1],['Ср','09:00 – 18:00',1],['Чт','09:00 – 18:00',1],['Пт','09:00 – 18:00',1],['Сб','10:00 – 16:00',1],['Вс','выходной',0]]
+      .map(([d,h,on])=>`<div class="li"><span class="chk"><i class="${on?'on':''}"></i>${d}</span><span class="grow" style="text-align:right;color:${on?'inherit':'var(--app-muted)'}">${h}</span></div>`).join('')}
+    <div class="btn-g hl mid">+ Добавить выходной</div>`)},
+
+ {eye:'Шаг 4',t:'Запишите клиента',d:'«Журнал» показывает день по колонкам мастеров. Нажмите на свободное место в колонке или «+ Запись». Выберите услугу, мастера и время из свободного, впишите имя и телефон клиента.',
+  note:['🛡','Одно время дважды не записать. Сервер проверяет пересечения, даже если два администратора нажмут «Сохранить» в одну секунду.'],
+  scr:appTop('Салон «Ситора»')+body(`<div class="row"><span class="tabs-a"><span class="on">День</span><span>Неделя</span></span><span class="grow"></span><span class="btn-a">+ Запись</span></div>
+    <div class="muted" style="font-size:8.5px;color:var(--app-fg)">Понедельник, 26 октября</div>${journal('anna')}`)},
+
+ {eye:'Шаг 5',t:'Отметьте, чем закончился визит',d:'Нажмите на запись в журнале. Внизу кнопки «Пришёл», «Не пришёл», «Перенести» и «Отменить запись», а также заметка для мастера. Отметки нужны отчётам и бонусам.',
+  note:['📶','Без связи журнал открывается из памяти. Отметки и заметки встают в очередь и уйдут сами, когда связь вернётся. Новую запись без связи сделать нельзя: время проверяет сервер.'],
+  scr:appTop('Салон «Ситора»')+body(journal())+`<div class="dim"></div><div class="sheet"><div class="h">Запись</div>
+    <dl class="dl"><dt>Клиент</dt><dd>Мадина · 93 444 55 66</dd><dt>Услуга</dt><dd>Окрашивание · 120 мин</dd><dt>Мастер</dt><dd>Анна</dd><dt>Время</dt><dd>понедельник, 26 октября, 11:00–13:00</dd><dt>Статус</dt><dd><span class="pill ac">Записан</span></dd></dl>
+    <div class="btns"><span class="btn-a hl mid">Пришёл</span><span class="btn-g">Не пришёл</span><span class="btn-g">Перенести</span><span class="btn-g">Отменить запись</span></div></div>`},
+
+ {eye:'Шаг 6',t:'Клиенты и бонусы',d:'Клиенты появляются сами после первой записи. Поиск по имени или телефону, история визитов, день рождения и кнопка «Записать» прямо из карточки. Бонус включается в Настройках: каждый N-й визит бесплатно.',
+  note:['🔐','В карточке видно, дал ли клиент согласие на обработку данных. По его просьбе нажмите «Удалить данные клиента»: имя, телефон и Telegram стираются, будущие записи отменяются.'],
+  scr:appTop('Клиенты')+body(`<div class="inp ph">Имя или телефон</div>
+    <div class="card"><div class="row"><span class="h grow">Нигора</span><span class="pill ok">Telegram подключён</span></div>
+      <div class="muted">+992 93 111 22 33 · визитов: 4 · последний: понедельник, 19 октября</div>
+      <div class="muted" style="color:var(--app-warn)">🎁 До бесплатного визита: 1</div>
+      <div class="muted">Согласие на обработку данных: 12.10.2026, в боте</div>
+      <div class="muted" style="font-weight:700;color:var(--app-fg);font-size:8px">История визитов</div>
+      ${li('Стрижка · Анна','понедельник, 19 октября, 09:00','<span class="pill ok">Пришёл</span>')}${li('Укладка · Зарина','суббота, 3 октября, 12:00','<span class="pill ok">Пришёл</span>')}
+      <div class="btn-a hl mid">Записать</div></div>`)},
+
+ {eye:'Шаг 7',t:'Ссылка и QR для клиентов',d:'«Настройки» → «Запись через Telegram». Там ссылка для клиентов и QR-код для печати. Клиент открывает ссылку и сразу попадает в запись именно вашего салона.',
+  note:['🔗','Ссылку ставьте в Instagram и на визитку, QR печатайте на ресепшен. Галочка ниже включает напоминания клиентам за сутки и за два часа до визита.'],
+  scr:appTop('Настройки')+body(`<div class="card"><div class="h">Запись через Telegram</div>
+    <small class="muted">Ссылка для клиентов</small>
+    <div class="row"><div class="inp grow" style="font-size:7px">t.me/AppointmentApp_bot?start=sitora</div><span class="btn-g hl mid">Скопировать</span></div>
+    <div class="row"><span class="qr"><i></i></span><span class="grow muted">QR-код для печати<br><span style="color:var(--app-accent)">Скачать QR (SVG)</span></span></div>
+    ${fld('Имя салона в ссылке','sitora')}
+    <div class="chk"><i class="on"></i>Напоминать клиентам в Telegram за сутки и за два часа</div></div>`)},
+
+ {eye:'Шаг 8',t:'Рассылки по своим клиентам',d:'«Рассылки» → «Новая рассылка». Выберите, кому: всем клиентам с Telegram, тем, кто давно не был, именинникам или тем, кто делал определённую услугу. Слово {name} заменится именем клиента.',
+  note:['✉️','Сообщения уходят только клиентам с Telegram и с согласием, одному человеку не чаще раза в неделю. Клиент может отписаться командой /stop, напоминания о записях у него останутся. Рассылки есть на тарифе Про.'],
+  scr:appTop('Рассылки')+body(`<div class="h">Новая рассылка</div>
+    <div class="fld"><small>Кому</small><div class="tabs-a" style="flex-wrap:wrap"><span>Все клиенты с Telegram</span><span class="on">Давно не были</span><span>Именинники</span><span>Делали услугу</span></div></div>
+    ${fld('не были, дней','45')}
+    <div class="fld"><small>Текст сообщения</small><div class="inp" style="min-height:44px">{name}, давно вас не видели! На этой неделе укладка со скидкой 20%.</div></div>
+    <div class="muted">Найдено 18</div>
+    <div class="btn-a hl mid">Отправить</div>`)},
+
+ {eye:'Шаг 9',t:'Отчёты',d:'«Отчёты» за неделю, месяц или прошлый месяц. Загрузка мастеров, выручка по состоявшимся визитам, неявки и возвратность клиентов. Видно и то, сколько записей пришло через бота и через приложение в Telegram.',
+  note:['📊','Загрузка — занятые часы к рабочим часам по графику. Выручка считается по цене услуги на момент записи.'],
+  scr:appTop('Отчёты')+body(`<div class="tabs-a"><span>Неделя</span><span class="on hl mid">Месяц</span><span>Прошлый месяц</span></div>
+    <div class="kpi"><div><small>Загрузка</small><b>72%</b><div class="bar"><i style="width:72%"></i></div></div><div><small>Выручка</small><b>14 350</b> <small style="display:inline">сом.</small></div>
+    <div><small>Неявки</small><b>4%</b></div><div><small>Возвратность</small><b>61%</b></div></div>
+    ${li('<span class="sw" style="background:#f472b6;display:inline-block;margin-right:4px"></span>Анна','загрузка 81% · визитов 58','<b>8 900</b>')}${li('<span class="sw" style="background:#60a5fa;display:inline-block;margin-right:4px"></span>Зарина','загрузка 63% · визитов 47','<b>5 450</b>')}
+    <div class="muted">через приложение 71, через бота 34</div>`)},
+
+ {eye:'Шаг 10',t:'Команда, язык и копия',d:'«Настройки» → «Пользователи»: администратор ведёт журнал и справочники, мастер видит журнал. Кнопки РУ и ТҶ в шапке переключают язык на этом телефоне. Резервная копия скачивает все данные салона одним файлом.',
+  note:['🔢','Номер версии виден в Настройках. Если у кого-то из команды «старая» картинка, пусть закроет приложение и откроет снова.'],
+  scr:appTop('Настройки',1)+body(`<div class="card"><div class="h">Пользователи</div>
+    ${li('Ситора','900 000 001','<span class="pill ac">Владелец</span>')}${li('Дилноза','900 000 002','<span class="pill">Администратор</span>')}${li('Анна','900 000 003','<span class="pill">Мастер</span>')}
+    <div class="btn-g">+ Новый пользователь</div></div>
+    <div class="card"><div class="h">Резервная копия</div><div class="muted">Все данные салона одним файлом: мастера, услуги, клиенты, записи. Только владелец.</div><div class="btn-g">Скачать копию (JSON)</div></div>`)}
+],
+
+clients:[
+ {eye:'Шаг 1',t:'Клиент открывает вашу ссылку',d:'По ссылке или QR открывается бот «Запись на приём». Клиент нажимает «Старт» и сразу видит ваш салон: «Записаться», «Мои записи» и «Открыть приложение».',
+  note:['🏷','Бот общий для всех салонов. Какой салон показать, он понимает по ссылке, поэтому раздавайте именно ссылку из своих Настроек.'],
+  scr:tgHead()+chat(`${bb('/start',1,'10:20')}${bb('<b>Салон «Ситора»</b><br>Что сделать?',0,'10:20')}${kb([[['Записаться'],'Мои записи'],['Открыть приложение']])}`)},
+
+ {eye:'Шаг 2',t:'Два способа записаться',d:'Можно нажимать кнопки прямо в чате, а можно открыть приложение внутри Telegram: те же услуги и время, но удобным экраном. Устанавливать ничего не нужно.',
+  note:['🌐','Клиент сам переключает язык кнопкой «Тоҷикӣ / Русский». Бот говорит на языке, который выбран в Настройках салона.'],
+  scr:maHead()+ma(`<div style="align-self:flex-end;font-size:7.5px;border:1px solid var(--ma-line);border-radius:99px;padding:2px 7px;color:var(--tg-muted)">Тоҷикӣ</div>
+    <h4>Салон «Ситора»</h4><p class="sub">ул. Рудаки 45 · +992 900 000 001</p>
+    <div class="mbtn hl mid">Записаться</div><p class="sub" style="color:#f5c26b">🎁 До бесплатного визита: 1</p>
+    <h4 style="font-size:9.5px;margin-top:4px">Мои записи</h4><p class="sub">Ближайших записей нет.</p>`)},
+
+ {eye:'Шаг 3',t:'Услуга и мастер',d:'Клиент выбирает услугу, затем мастера или «Любой мастер», тогда покажем всё свободное время. Если в салоне одна услуга или один мастер, этот шаг пропускается сам.',
+  scr:maHead()+ma(`<span class="back">‹ Назад</span><h4>К кому записать?</h4>
+    <div class="mi hl"><span class="grow"><b>Любой мастер</b><small>покажем всё свободное время</small></span></div>
+    <div class="mi"><span class="grow"><b>Анна</b></span></div><div class="mi"><span class="grow"><b>Зарина</b></span></div>`)},
+
+ {eye:'Шаг 4',t:'День и время',d:'Видно только свободное время на две недели вперёд. Занятое и прошедшее не показывается, поэтому клиент не попадёт на чужое время, а двойная запись невозможна.',
+  scr:maHead()+ma(`<span class="back">‹ Назад</span><h4>Выберите день и время</h4><p class="sub">Стрижка · 60 мин · 100 сом. · Анна</p>
+    <div class="days"><span>пн<b>26</b></span><span class="on">вт<b>27</b></span><span>ср<b>28</b></span><span>чт<b>29</b></span><span>пт<b>30</b></span></div>
+    <div class="chips"><span>09:00</span><span>09:15</span><span>09:30</span><span class="hl mid">10:00</span><span>10:15</span><span>12:30</span><span>12:45</span><span>13:00</span><span>14:00</span><span>14:15</span><span>15:30</span><span>16:00</span></div>`)},
+
+ {eye:'Шаг 5',t:'Согласие, имя и телефон',d:'В первый раз клиент подтверждает согласие на обработку данных и пишет имя и телефон. В следующий раз бот его узнает и сразу покажет подтверждение.',
+  note:['⚖️','Без согласия запись не создаётся. Дату и место согласия салон видит в карточке клиента.'],
+  scr:maHead()+ma(`<span class="back">‹ Назад</span><h4>Как с вами связаться</h4>
+    <div class="fld"><small style="color:var(--tg-muted)">Ваше имя</small><div class="inp" style="background:var(--ma-card);border-color:var(--ma-line)">Нигора</div></div>
+    <div class="fld"><small style="color:var(--tg-muted)">Телефон</small><div class="inp" style="background:var(--ma-card);border-color:var(--ma-line)">93 111 22 33</div></div>
+    <div class="ma-chk"><i></i><span>Согласен на обработку имени и телефона для записи, напоминаний и связи со мной. <span style="color:var(--tg-link)">Политика обработки данных</span></span></div>
+    <div class="mbtn hl mid">Дальше</div>`)},
+
+ {eye:'Шаг 6',t:'Запись и напоминания',d:'После «Подтвердить» запись сразу появляется в журнале салона с пометкой, откуда она пришла. Клиенту приходит подтверждение, а потом напоминания за сутки и за два часа до визита.',
+  note:['⏰','Напоминания включаются и выключаются одной галочкой в Настройках салона.'],
+  scr:tgHead()+chat(`${bb('<b>Вы записаны!</b><br>вт 27.10 в 10:00 — Стрижка, мастер Анна (Салон «Ситора»)',0,'18:40')}
+    ${bb('Напоминаем о вашей записи.<br><br>вт 27.10 в 10:00 — Стрижка, мастер Анна (Салон «Ситора»)',0,'10:00')}
+    ${bb('Скоро ваша запись.<br><br>вт 27.10 в 10:00 — Стрижка, мастер Анна (Салон «Ситора»)',0,'08:00')}${kb([['Мои записи','Записаться ещё']])}`)},
+
+ {eye:'Шаг 7',t:'Перенос, отмена, бонус',d:'В «Мои записи» клиент сам переносит или отменяет визит, и журнал салона сразу это видит. Если включён бонус, бот подсказывает, сколько визитов осталось до бесплатного.',
+  note:['🔕','Новости салона клиент может отключить командой /stop и вернуть командой /resume. Напоминания о записях при этом остаются.'],
+  scr:tgHead()+chat(`${bb('• вт 27.10 в 10:00 — Стрижка, мастер Анна (Салон «Ситора»)<br><br>До бесплатного визита осталось: 1.',0,'19:05')}
+    ${kb([[['Перенести вт 27.10 10:00'],'Отменить вт 27.10 10:00'],['В меню']])}`)}
+]
+};
+
+let track='salon', i=0;
+const stepwrap=$('#stepwrap');
+const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
+
+function render(animate){
+  const steps=TRACKS[track], s=steps[i];
+  $('#tab-salon').setAttribute('aria-selected',String(track==='salon'));
+  $('#tab-clients').setAttribute('aria-selected',String(track==='clients'));
+  $('#dots').innerHTML=steps.map((_,k)=>`<button class="dot ${k<i?'done':''} ${k===i?'now':''}" data-k="${k}" aria-label="Шаг ${k+1}"></button>`).join('');
+  $('#count').textContent=`${i+1} / ${steps.length}`;
+  $('#screen').innerHTML=s.scr;
+  if(animate!==false){ stepwrap.style.animation='none'; void stepwrap.offsetWidth; stepwrap.style.animation=''; }
+  $('#eyebrow').textContent=s.eye;
+  $('#stitle').textContent=s.t;
+  $('#sdesc').textContent=s.d;
+  $('#noteSlot').innerHTML=s.note?`<div class="note ${s.note[2]?'warn':''}"><span class="nic">${s.note[0]}</span><span>${s.note[1]}</span></div>`:'';
+  $('#prev').disabled=i===0;
+  const last=i===steps.length-1, nx=$('#next');
+  nx.classList.toggle('done',last);
+  nx.textContent=last?'↻ С начала':'Дальше →';
+  store.set('salon_guide_track',track);
+}
+function go(d){ const n=TRACKS[track].length; i=Math.min(Math.max(0,i+d),n-1); render(); }
+function setTrack(t){ if(t===track)return; track=t; i=0; render(); }
+
+$('#next').onclick=()=>{ if(i===TRACKS[track].length-1){ i=0; render(); } else go(1); };
+$('#prev').onclick=()=>go(-1);
+$('#tab-salon').onclick=()=>setTrack('salon');
+$('#tab-clients').onclick=()=>setTrack('clients');
+$('#dots').onclick=(e)=>{ const d=e.target.closest('.dot'); if(d){ i=+d.dataset.k; render(); } };
+document.addEventListener('keydown',(e)=>{ if(e.key==='ArrowRight')go(1); else if(e.key==='ArrowLeft')go(-1); });
+
+// листание пальцем по сцене
+(function(){ let x0=null; const st=$('#stage');
+  st.addEventListener('touchstart',(e)=>{ x0=e.touches[0].clientX; },{passive:true});
+  st.addEventListener('touchend',(e)=>{ if(x0===null)return; const dx=e.changedTouches[0].clientX-x0; x0=null; if(Math.abs(dx)>50) go(dx<0?1:-1); },{passive:true});
+})();
+
+// переключатель темы
+const root=document.documentElement;
+(function(){ const t=store.get('salon_guide_theme'); if(t==='dark'||t==='light')root.setAttribute('data-theme',t); })();
+$('#theme').onclick=()=>{
+  const cur=root.getAttribute('data-theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
+  const nx=cur==='dark'?'light':'dark';
+  root.setAttribute('data-theme',nx); store.set('salon_guide_theme',nx);
+};
+if(matchMedia('(prefers-reduced-motion:reduce)').matches) document.body.classList.add('reduce');
+
+/* прямая ссылка: #salon, #clients или #clients-3 (дорожка и номер шага) */
+function fromHash(h){
+  const m=/^(salon|clients)(?:-(\d+))?$/.exec((h||'').replace('#',''));
+  if(!m) return false;
+  track=m[1];
+  i=m[2]?Math.min(Math.max(0,+m[2]-1),TRACKS[track].length-1):0;
+  return true;
+}
+window.addEventListener('hashchange',()=>{ if(fromHash(location.hash)) render(); });
+(function(){
+  if(!fromHash(location.hash)){ const t=store.get('salon_guide_track'); if(t==='salon'||t==='clients') track=t; }
+  render(false);
+})();
+</script>

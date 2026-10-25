@@ -5,7 +5,7 @@
 const RU = {
   'app.name': 'Запись в салон',
   'nav.journal': 'Журнал', 'nav.clients': 'Клиенты', 'nav.staff': 'Мастера', 'nav.services': 'Услуги',
-  'nav.mailings': 'Рассылки', 'nav.reports': 'Отчёты', 'nav.settings': 'Настройки',
+  'nav.mailings': 'Рассылки', 'nav.reports': 'Отчёты', 'nav.settings': 'Настройки', 'nav.guide': '📖 Как пользоваться',
 
   'rep.title': 'Отчёты', 'rep.week': 'Неделя', 'rep.month': 'Месяц', 'rep.prevMonth': 'Прошлый месяц',
   'rep.load': 'Загрузка', 'rep.revenue': 'Выручка', 'rep.noShow': 'Неявки', 'rep.return': 'Возвратность',
@@ -128,7 +128,7 @@ const RU = {
 const TG = {
   'app.name': 'Қайд ба салон',
   'nav.journal': 'Ҷадвал', 'nav.clients': 'Мизоҷон', 'nav.staff': 'Устоҳо', 'nav.services': 'Хизматҳо',
-  'nav.mailings': 'Хабарномаҳо', 'nav.reports': 'Ҳисоботҳо', 'nav.settings': 'Танзимот',
+  'nav.mailings': 'Хабарномаҳо', 'nav.reports': 'Ҳисоботҳо', 'nav.settings': 'Танзимот', 'nav.guide': '📖 Дастур (бо русӣ)',
   'net.online': 'шабака ҳаст', 'net.offline': 'офлайн',
   'api.timeout': 'сервер ҷавоб надод', 'api.offline': 'бо сервер пайвастшавӣ нест',
   'offline.cached': 'Бе пайвастшавӣ — маълумот аз соати {time}', 'offline.pending': 'дар навбат: {n}',

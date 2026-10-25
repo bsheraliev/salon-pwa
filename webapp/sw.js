@@ -26,6 +26,7 @@ const SHELL = [
   'js/pages/reports.js',
   'js/pages/settings.js',
   'policy.html',
+  'guide.html',
   'contracts/index.js',
   'icons/icon-192.png',
   'icons/icon-512.png',
