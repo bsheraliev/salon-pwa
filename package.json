@@ -9,6 +9,7 @@
     "start": "node server/src/server.js",
     "test": "npm --prefix server test",
     "check": "node scripts/check-syntax.js",
+    "guide": "node scripts/build-guide.js",
     "bump": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/bump-sw.ps1",
     "icons": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/make-icons.ps1"
   },

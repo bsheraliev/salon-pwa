@@ -70,6 +70,7 @@ npm run check
 | Экраны | `webapp/js/pages/` — `login`, `journal` (день, неделя, запись, карточка, перенос), `clients`, `staff` (график, выходные), `services`, `mailings`, `reports`, `settings` (салон, Telegram и QR, пользователи, тариф, копия) |
 | Сеть, сеанс, отложенные правки | `webapp/js/api.js`, `webapp/js/store.js` |
 | Кэш оболочки и чтения API | `webapp/sw.js` |
+| Проводник (инструкция) | исходник `docs/guide.html` → `npm run guide` → `webapp/guide.html`; при новых экранах и кнопках обновлять шаги |
 | Тексты RU/TG | `webapp/js/i18n.js`; политика данных — `webapp/policy.html`; сверка с законом РТ — `docs/LEGAL-TJ.md` |
 | API | `server/src/server.js` → `routes/auth` (вход, лимит попыток), `salon` (настройки, пользователи, QR), `catalog` (мастера, графики, услуги, лимит тарифа), `booking` (слоты, журнал, записи, клиенты), `mailings`, `reports` (отчёт, копия салона), `telegram` (webhook), `admin` (владелец сервиса: салоны, тарифы) |
 | Данные | `server/src/repo.js` (весь SQL), `schema.js` (миграции v1–v4), `db.js` → `db.sqlite.js` / `db.pg.js` |

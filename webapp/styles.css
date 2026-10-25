@@ -80,6 +80,8 @@ body {
 }
 .sidebar button:hover { background: var(--surface-2); }
 .sidebar button[aria-current="page"] { background: var(--accent); color: var(--accent-text); }
+.sidebar .guide-link { display: block; margin-top: 12px; padding: 10px 12px; border-top: 1px solid var(--surface-3); color: var(--muted); text-decoration: none; font-size: 14px; }
+.sidebar .guide-link:hover { color: var(--text); }
 .scrim { position: fixed; inset: 56px 0 0 0; background: #0006; z-index: 15; }
 
 /* Содержимое */
