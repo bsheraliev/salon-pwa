@@ -2,7 +2,7 @@
 /* Мастера: карточка, цвет в журнале, недельный график, выходные дни. */
 
 import { t } from '../i18n.js';
-import { apiGet, apiPost, apiPatch, apiPut, apiDelete } from '../api.js';
+import { apiGet, apiPost, apiPatch, apiPut, apiDelete, currentUser } from '../api.js';
 import { esc, modal, toast, field, fmtMin, confirmDialog } from '../ui.js';
 import { WEEKDAYS, parseHM } from '../../contracts/index.js';
 
@@ -17,12 +17,37 @@ export function pageStaff() {
       <label class="check"><input type="checkbox" id="showAll"> ${esc(t('staff.showInactive'))}</label>
       <button class="primary" id="add">+ ${esc(t('staff.new'))}</button>
     </div>
-    <div class="card"><ul class="items" id="list"></ul><p class="muted" id="empty" hidden>${esc(t('common.empty'))}</p></div>`;
+    <div class="card"><ul class="items" id="list"></ul><p class="muted" id="empty" hidden>${esc(t('common.empty'))}</p></div>
+    <div class="card">
+      <div class="toolbar"><h3>${esc(t('rooms.title'))}</h3><span class="grow"></span>
+        ${canEditRooms() ? `<button class="ghost" id="addRoom">${esc(t('rooms.new'))}</button>` : ''}</div>
+      <p class="muted">${esc(t('rooms.hint'))}</p>
+      <ul class="items" id="rooms"></ul>
+    </div>`;
 
   const list = /** @type {HTMLElement} */ (el.querySelector('#list'));
   const showAll = /** @type {HTMLInputElement} */ (el.querySelector('#showAll'));
 
+  const roomsList = /** @type {HTMLElement} */ (el.querySelector('#rooms'));
+  let rooms = [];
+
+  async function loadRooms() {
+    const r = await apiGet('/api/rooms?all=1');
+    rooms = r.ok ? r.data : [];
+    roomsList.innerHTML = rooms.length ? '' : `<li class="muted">${esc(t('rooms.empty'))}</li>`;
+    for (const room of rooms) {
+      const li = document.createElement('li');
+      if (!room.active) li.classList.add('done');
+      li.innerHTML = `<span class="grow"><span class="title">🚪 ${esc(room.name)}${room.active ? '' : ` <small class="muted">· ${esc(t('common.inactive'))}</small>`}</span></span>
+        ${canEditRooms() ? `<button class="ghost">${esc(t('common.edit'))}</button>` : ''}`;
+      const b = li.querySelector('button');
+      if (b) /** @type {HTMLElement} */ (b).onclick = () => openRoom(room, () => { loadRooms(); load(); });
+      roomsList.appendChild(li);
+    }
+  }
+
   async function load() {
+    if (!rooms.length) await loadRooms();
     const r = await apiGet('/api/staff?all=1');
     if (!r.ok) { list.innerHTML = `<li class="err">${esc(r.error)}</li>`; return; }
     const rows = r.data.filter((s) => showAll.checked || s.active);
@@ -34,19 +59,22 @@ export function pageStaff() {
         <span class="dot" style="--c:${esc(s.color || '#64748b')}"></span>
         <span class="grow">
           <span class="title">${esc(s.name)}${s.active ? '' : ` <small class="muted">· ${esc(t('common.inactive'))}</small>`}</span>
-          <span class="muted">${esc(s.phone || '')}${s.phone ? ' · ' : ''}${esc(scheduleSummary(s.schedule))}</span>
+          <span class="muted">${esc(s.phone || '')}${s.phone ? ' · ' : ''}${esc(scheduleSummary(s.schedule))}${roomName(s.roomId) ? ` · 🚪 ${esc(roomName(s.roomId))}` : ''}</span>
         </span>
         <button class="ghost" data-act="schedule">${esc(t('staff.schedule'))}</button>
         <button class="ghost" data-act="edit">${esc(t('common.edit'))}</button>`;
       /** @type {HTMLElement} */ (li.querySelector('[data-act=schedule]')).onclick = () => openSchedule(s, load);
-      /** @type {HTMLElement} */ (li.querySelector('[data-act=edit]')).onclick = () => openEdit(s, load);
+      /** @type {HTMLElement} */ (li.querySelector('[data-act=edit]')).onclick = () => openEdit(s, load, rooms);
       list.appendChild(li);
     }
     /** @type {HTMLElement} */ (el.querySelector('#empty')).hidden = rows.length > 0;
   }
 
+  const roomName = (id) => rooms.find((x) => x.id === id)?.name || '';
   showAll.onchange = load;
-  /** @type {HTMLElement} */ (el.querySelector('#add')).onclick = () => openEdit(null, load);
+  /** @type {HTMLElement} */ (el.querySelector('#add')).onclick = () => openEdit(null, load, rooms);
+  const addRoom = el.querySelector('#addRoom');
+  if (addRoom) /** @type {HTMLElement} */ (addRoom).onclick = () => openRoom(null, loadRooms);
   load();
   return el;
 }
@@ -68,13 +96,43 @@ export function scheduleSummary(schedule) {
   return parts.map((p) => `${t('wd.' + p.from)}${p.from !== p.to ? `–${t('wd.' + p.to)}` : ''} ${p.v}`).join(', ');
 }
 
-function openEdit(staff, onSaved) {
+/** Кабинеты меняют владелец и администратор (как и весь справочник). */
+const canEditRooms = () => ['owner', 'admin'].includes(currentUser()?.role);
+
+function openRoom(room, onSaved) {
+  const body = document.createElement('div');
+  body.innerHTML = `
+    ${field(t('common.name'), `<input id="name" maxlength="60" placeholder="1" value="${esc(room?.name || '')}">`)}
+    ${room ? `<label class="check"><input type="checkbox" id="active" ${room.active ? 'checked' : ''}> ${esc(t('common.active'))}</label>` : ''}
+    <p class="err" id="err" hidden></p>`;
+  const $ = (s) => /** @type {HTMLInputElement} */ (body.querySelector(s));
+  modal({
+    title: room ? t('rooms.edit') : t('rooms.new'), body,
+    actions: [
+      { label: t('common.cancel') },
+      { label: t('common.save'), cls: 'primary', onClick: async ({ close, button }) => {
+        const payload = { name: $('#name').value.trim() };
+        if (room) payload.active = $('#active').checked;
+        button.disabled = true;
+        const r = room ? await apiPatch(`/api/rooms/${room.id}`, payload) : await apiPost('/api/rooms', payload);
+        button.disabled = false;
+        if (!r.ok) { $('#err').textContent = r.error || ''; $('#err').hidden = false; return; }
+        close();
+        toast(t('common.saved'), 'ok');
+        onSaved();
+      } },
+    ],
+  });
+}
+
+function openEdit(staff, onSaved, rooms = []) {
   const color = staff?.color || PALETTE[Math.floor(Math.random() * PALETTE.length)];
   const body = document.createElement('div');
   body.innerHTML = `
     ${field(t('common.name'), `<input id="name" maxlength="120" value="${esc(staff?.name || '')}">`)}
     ${field(t('common.phone'), `<input id="phone" maxlength="32" inputmode="tel" value="${esc(staff?.phone || '')}">`)}
     ${field(t('staff.color'), `<input id="color" type="color" value="${esc(color)}">`)}
+    ${rooms.some((x) => x.active) ? field(t('staff.room'), `<select id="room"><option value="">${esc(t('rooms.none'))}</option>${rooms.filter((x) => x.active).map((x) => `<option value="${esc(x.id)}" ${x.id === staff?.roomId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`, t('rooms.hint')) : ''}
     ${staff ? `<label class="check"><input type="checkbox" id="active" ${staff.active ? 'checked' : ''}> ${esc(t('common.active'))}</label>
       <p class="muted">${esc(t('staff.activeHint'))}</p>` : ''}
     <p class="err" id="err" hidden></p>`;
@@ -86,6 +144,7 @@ function openEdit(staff, onSaved) {
       { label: t('common.cancel') },
       { label: t('common.save'), cls: 'primary', onClick: async ({ close, button }) => {
         const payload = { name: $('#name').value.trim(), phone: $('#phone').value.trim(), color: $('#color').value };
+        if ($('#room')) payload.roomId = $('#room').value;
         if (staff) payload.active = $('#active').checked;
         button.disabled = true;
         const r = staff ? await apiPatch(`/api/staff/${staff.id}`, payload) : await apiPost('/api/staff', payload);

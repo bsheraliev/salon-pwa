@@ -45,6 +45,7 @@ export function pageSettings() {
         </div>
         ${field(t('settings.slug'), `<input id="sSlug" maxlength="40" pattern="[a-z0-9-]+" ${dis}>`, t('settings.slugHint'))}
         <label class="check"><input type="checkbox" id="sReminders" ${dis}> ${esc(t('settings.reminders'))}</label>
+        <p class="muted">${esc(t('settings.staffTg'))}</p>
         ${canEdit ? `<div class="row" style="margin-top:10px"><button class="primary" id="saveTg">${esc(t('common.save'))}</button><span class="err" id="tgErr" hidden></span></div>` : ''}
       </div>
     </div>

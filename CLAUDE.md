@@ -29,6 +29,7 @@ PostgreSQL в проде) + Vitest + GitHub Actions + Render. План S1–S6 �
 - **Двойная запись невозможна** — главный инвариант. Создание и перенос записи только через
   `repo.createAppointment` / `repo.updateAppointment` (транзакция + проверка пересечений + частичный
   уникальный индекс) — и из API, и из бота. Тест «десять одновременных запросов» обязан быть зелёным.
+  Пересечения проверяются и у мастера, и в кабинете (`room_id`); блокировки — всегда «мастер → кабинет».
 - **Офлайн.** Без сети читается кэш (журнал, клиенты, справочники), в очередь уходят только статус
   и заметка записи. Новую запись и перенос без сети не делать никогда — см. DECISIONS.
 - **Схема БД.** `server/src/schema.js`: применённые версии не редактировать, только добавлять новую.
@@ -75,11 +76,14 @@ npm run check
 | Проводник (инструкция) | исходник `docs/guide.html` → `npm run guide` → `webapp/guide.html`; при новых экранах и кнопках обновлять шаги |
 | Тексты RU/TG | `webapp/js/i18n.js`; политика данных — `webapp/policy.html`; сверка с законом РТ — `docs/LEGAL-TJ.md` |
 | API | `server/src/server.js` → `routes/auth` (вход, лимит попыток), `salon` (настройки, пользователи, QR), `catalog` (мастера, графики, услуги, лимит тарифа), `booking` (слоты, журнал, записи, клиенты), `mailings`, `reports` (отчёт, копия салона), `telegram` (webhook), `admin` (владелец сервиса: салоны, тарифы) |
-| Данные | `server/src/repo.js` (весь SQL), `schema.js` (миграции v1–v8), `db.js` → `db.sqlite.js` / `db.pg.js` |
+| Данные | `server/src/repo.js` (весь SQL), `schema.js` (миграции v1–v9), `db.js` → `db.sqlite.js` / `db.pg.js` |
 | Время и слоты | `server/src/tz.js`, `slots.js`, `booking.js` (общий расчёт для API и бота) |
 | Бот | `server/src/telegram.js` (клиент Bot API, сеть подменяется в тестах), `bot.js` (сценарий и тексты), `reminders.js`, `slug.js` |
 | Приложение клиента в Telegram | `webapp/client/` (свой шелл и тексты), `server/src/routes/client.js`, `server/src/tma.js` (подпись initData), `scripts/tma-link.js` |
 | Рассылки и отчёты | `server/src/segments.js`, `mailings.js`, `reports.js` |
+| Кабинеты | `routes/catalog.js` (`/rooms`), `repo.hasRoomClash`, экран — `pages/staff.js` |
+| Снимки и фото клиента | `routes/files.js` (свой предел JSON 5 МБ в `server.js`), `repo.addClientFile`, экран — `pages/clients.js` |
+| Повторный визит | `services.recall_months`, `tickRecalls` в `reminders.js`, кнопка `rb:` в `bot.js` |
 | Оплата тарифа | `server/src/payments.js` (адаптер Alif / dev), `routes/billing.js` (раздел салона и вебхук), `repo.payOrder` (срок `plan_until`) |
 | Пароли, сеансы, лимит входа | `server/src/auth.js`, `ratelimit.js` |
 | Тесты | `server/test/*.test.js` (`helpers.js` поднимает сервер на своей SQLite, салон сразу на тарифе pro) |

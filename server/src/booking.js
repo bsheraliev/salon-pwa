@@ -42,7 +42,8 @@ export async function freeSlotsFor(salon, service, staffList, day, now = new Dat
   }
 
   return staffList.map((s) => {
-    const mine = busy.filter((b) => b.staffId === s.id)
+    // Занято у самого мастера или в его кабинете (другим врачом).
+    const mine = busy.filter((b) => b.staffId === s.id || (s.roomId && b.roomId === s.roomId))
       .map((b) => ({ startMin: minutesFrom(dayFrom, b.startsAt), endMin: minutesFrom(dayFrom, b.endsAt) }));
     const mins = freeSlots({
       work: windows[s.id], durationMin: service.durationMin, stepMin: salon.slotStepMin, busy: mine, notBeforeMin,

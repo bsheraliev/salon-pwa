@@ -32,6 +32,34 @@ function check(schema, body) {
 
 catalogRouter.use(requireAuth);
 
+/** Кабинет из тела запроса: '' — без кабинета; иначе обязан быть в этом салоне. */
+async function checkRoom(salonId, roomId) {
+  if (roomId === undefined || roomId === '') return;
+  const room = await repo.getRoom(salonId, roomId);
+  if (!room || !room.active) throw httpError(404, 'кабинет не найден');
+}
+
+// ───────── Кабинеты
+
+catalogRouter.get('/rooms', wrap(async (req, res) => {
+  res.json(ok(await repo.listRooms(req.user.salonId, { includeInactive: req.query.all === '1' })));
+}));
+
+catalogRouter.post('/rooms', editors, wrap(async (req, res) => {
+  check('room', req.body);
+  res.status(201).json(ok(await repo.createRoom(req.user.salonId, { ...req.body, name: req.body.name.trim() })));
+}));
+
+catalogRouter.patch('/rooms/:id', editors, wrap(async (req, res) => {
+  const body = { ...(req.body || {}) };
+  if (body.name !== undefined) body.name = String(body.name).trim();
+  const problems = validate('room', { name: 'x', ...body });
+  if (problems.length) throw httpError(400, problems.join('; '));
+  const r = await repo.updateRoom(req.user.salonId, req.params.id, body);
+  if (!r) throw httpError(404, 'кабинет не найден');
+  res.json(ok(r));
+}));
+
 // ───────── Мастера
 
 catalogRouter.get('/staff', wrap(async (req, res) => {
@@ -44,6 +72,7 @@ catalogRouter.get('/staff', wrap(async (req, res) => {
 
 catalogRouter.post('/staff', editors, wrap(async (req, res) => {
   check('staff', req.body);
+  await checkRoom(req.user.salonId, req.body.roomId);
   if (req.body.active !== false) await assertStaffLimit(req.user.salonId);
   res.status(201).json(ok(await repo.createStaff(req.user.salonId, { ...req.body, name: req.body.name.trim() })));
 }));
@@ -59,6 +88,7 @@ catalogRouter.patch('/staff/:id', editors, wrap(async (req, res) => {
   if (body.name !== undefined) body.name = String(body.name).trim();
   const problems = validate('staff', { name: 'x', ...body });   // name в patch необязателен
   if (problems.length) throw httpError(400, problems.join('; '));
+  await checkRoom(req.user.salonId, body.roomId);
   if (body.active === true) await assertStaffLimit(req.user.salonId, req.params.id);
   const s = await repo.updateStaff(req.user.salonId, req.params.id, body);
   if (!s) throw httpError(404, 'мастер не найден');

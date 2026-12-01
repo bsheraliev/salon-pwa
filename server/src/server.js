@@ -18,15 +18,18 @@ import { mailingsRouter } from './routes/mailings.js';
 import { reportsRouter } from './routes/reports.js';
 import { adminRouter } from './routes/admin.js';
 import { clientRouter } from './routes/client.js';
+import { filesRouter } from './routes/files.js';
 import { billingRouter, webhooksRouter } from './routes/billing.js';
 import * as tg from './telegram.js';
-import { tickReminders } from './reminders.js';
+import { tickReminders, tickRecalls } from './reminders.js';
 import { tickMailings } from './mailings.js';
 
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
   // Сырое тело нужно вебхуку оплаты: подпись провайдера считается по байтам, а не по разобранному JSON.
+  // Загрузка снимка — единственный большой запрос: свой предел, до общего разбора JSON.
+  app.post('/api/clients/:id/files', express.json({ limit: '5mb' }));
   app.use(express.json({ limit: '1mb', verify: (req, _res, buf) => { /** @type {any} */ (req).rawBody = buf.toString('utf8'); } }));
 
   // CORS вручную: одна политика, без лишней зависимости. Нужен, если PWA живёт на другом домене.
@@ -57,6 +60,7 @@ export function createApp() {
   app.use('/api', salonRouter);
   app.use('/api', catalogRouter);
   app.use('/api', bookingRouter);
+  app.use('/api', filesRouter);
   app.use('/api', mailingsRouter);
   app.use('/api', reportsRouter);
   app.use('/api', billingRouter);
@@ -94,6 +98,7 @@ if (isMain) {
     // Напоминания и рассылки проверяются редко, чтобы база успевала засыпать между проверками,
     // и сразу после старта: на бесплатном хостинге старт = сервис проснулся от первого запроса.
     const tick = () => tickReminders()
+      .then(() => tickRecalls())
       .then(() => tickMailings())
       .catch((e) => console.error('[tick]', e));
     setTimeout(tick, 5_000);

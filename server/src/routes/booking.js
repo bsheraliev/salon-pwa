@@ -24,6 +24,13 @@ const parseIso = (s) => {
 
 bookingRouter.use(requireAuth);
 
+/** Кабинет, выбранный вручную: '' — без кабинета; иначе — работающий кабинет этого салона. */
+async function checkRoom(salonId, roomId) {
+  if (roomId === undefined || roomId === '') return;
+  const room = await repo.getRoom(salonId, roomId);
+  if (!room || !room.active) throw httpError(404, 'кабинет не найден');
+}
+
 /**
  * Свободное время: ?date=ГГГГ-ММ-ДД&serviceId=…[&staffId=…].
  * Ответ: [{ staffId, staffName, slots: [{ min, time, startsAt }] }].
@@ -127,8 +134,9 @@ bookingRouter.post('/appointments', wrap(async (req, res) => {
     throw httpError(400, 'clientName: укажите имя клиента или clientId');
   }
 
+  await checkRoom(salonId, req.body.roomId);
   const a = await repo.createAppointment(salonId, {
-    staffId: staff.id, serviceId: service.id, startsAt, endsAt, price: service.price,
+    staffId: staff.id, serviceId: service.id, startsAt, endsAt, price: service.price, roomId: req.body.roomId,
     clientId, clientName: String(req.body.clientName || '').trim(), clientPhone: normPhone(req.body.clientPhone),
     note: req.body.note || '', source: 'app', createdBy: req.user.id,
   });
@@ -143,6 +151,7 @@ bookingRouter.patch('/appointments/:id', wrap(async (req, res) => {
   if (!cur) throw httpError(404, 'запись не найдена');
 
   const patch = { status: req.body.status, note: req.body.note };
+  if (req.body.roomId !== undefined) { await checkRoom(salonId, req.body.roomId); patch.roomId = req.body.roomId; }
   let service = null;
   if (req.body.serviceId && req.body.serviceId !== cur.serviceId) {
     service = await repo.getService(salonId, req.body.serviceId);

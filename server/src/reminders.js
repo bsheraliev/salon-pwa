@@ -11,6 +11,7 @@
 import * as repo from './repo.js';
 import * as tg from './telegram.js';
 import { summary, texts } from './bot.js';
+import { utcToLocal } from './tz.js';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -35,6 +36,50 @@ export async function tickReminders(now = new Date(), send = tg.sendMessage) {
       await repo.markReminded(a.id, kind);
       if (r?.ok) sent++;
     }
+  }
+  return sent;
+}
+
+// ───────── Повторный визит («пора на осмотр», «пора на чистку»)
+
+const DAY = 24 * HOUR;
+/** Дата через n месяцев (31 января + 1 мес. → 28/29 февраля, а не 3 марта). */
+export function addMonths(iso, n) {
+  const d = new Date(iso);
+  const day = d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + n);
+  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(day, last));
+  return d.toISOString();
+}
+
+/**
+ * Зовём на повторный визит, когда после услуги прошло services.recall_months месяцев.
+ * Не зовём (и больше не рассматриваем), если: после визита был такой же, у клиента уже есть запись,
+ * срок прошёл больше месяца назад (не рассылаем «долги» при первом включении), данные удалены,
+ * нет Telegram. Пишем только днём по времени салона — 9:00–20:00.
+ * Возвращает число отправленных.
+ */
+export async function tickRecalls(now = new Date(), send = tg.sendMessage) {
+  let sent = 0;
+  const nowIso = now.toISOString();
+  const salons = new Map();
+  for (const c of await repo.recallCandidates(new Date(now.getTime() - 27 * DAY).toISOString(), nowIso)) {
+    const due = addMonths(c.startsAt, c.recallMonths);
+    if (due > nowIso) continue;                                      // ещё рано
+    const stale = Date.parse(due) < now.getTime() - 31 * DAY;
+    if (c.later || c.upcoming || c.deleted || !c.tgChatId || stale) { await repo.markRecalled(c.id); continue; }
+    if (!c.reminders) continue;                                       // салон выключил — вдруг включит
+    if (!salons.has(c.salonId)) salons.set(c.salonId, await repo.getSalon(c.salonId));
+    const salon = salons.get(c.salonId);
+    const { minutes } = utcToLocal(nowIso, salon.tz);
+    if (minutes < 9 * 60 || minutes >= 20 * 60) continue;             // ночью не пишем — дождёмся утра
+    const L = texts(salon);
+    const r = await send(c.tgChatId, `${L.recall(tg.esc(c.serviceName), c.recallMonths)}\n\n${tg.esc(salon.name)}`,
+      tg.inline([[tg.btn(L.book, `rb:${salon.id}`)]]));
+    await repo.markRecalled(c.id);
+    if (r?.ok) sent++;
   }
   return sent;
 }

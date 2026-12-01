@@ -221,6 +221,45 @@ export const MIGRATIONS = [
       `ALTER TABLE salons ADD COLUMN kind TEXT NOT NULL DEFAULT 'salon'`,
     ],
   },
+  {
+    // #30 (клиника): кабинеты как ресурс, повторный визит по услуге, снимки и фото пациента.
+    version: 9,
+    statements: [
+      `CREATE TABLE IF NOT EXISTS rooms (
+         id         TEXT PRIMARY KEY,
+         salon_id   TEXT NOT NULL REFERENCES salons(id),
+         name       TEXT NOT NULL,
+         active     INTEGER NOT NULL DEFAULT 1,
+         sort       INTEGER NOT NULL DEFAULT 0,
+         created_at TEXT NOT NULL
+       )`,
+      `CREATE INDEX IF NOT EXISTS rooms_salon ON rooms(salon_id)`,
+      // Кабинет врача по умолчанию: запись к нему занимает этот кабинет. '' — без кабинета.
+      `ALTER TABLE staff ADD COLUMN room_id TEXT NOT NULL DEFAULT ''`,
+      `ALTER TABLE appointments ADD COLUMN room_id TEXT NOT NULL DEFAULT ''`,
+      // Второй уровень защиты от двойной записи — как appts_no_double, но по кабинету.
+      `CREATE UNIQUE INDEX IF NOT EXISTS appts_room_no_double
+         ON appointments(room_id, starts_at) WHERE status <> 'cancelled' AND room_id <> ''`,
+      `CREATE INDEX IF NOT EXISTS appts_room ON appointments(room_id, starts_at)`,
+      // Через сколько месяцев после услуги позвать на повторный визит (0 — не звать) и отметка «позвали».
+      `ALTER TABLE services ADD COLUMN recall_months INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE appointments ADD COLUMN recalled INTEGER NOT NULL DEFAULT 0`,
+      // Снимки и фото пациента. Картинка — base64 в TEXT: SQL общий для SQLite и PostgreSQL.
+      `CREATE TABLE IF NOT EXISTS client_files (
+         id         TEXT PRIMARY KEY,
+         salon_id   TEXT NOT NULL REFERENCES salons(id),
+         client_id  TEXT NOT NULL REFERENCES clients(id),
+         kind       TEXT NOT NULL,
+         note       TEXT NOT NULL DEFAULT '',
+         mime       TEXT NOT NULL,
+         size       INTEGER NOT NULL,
+         data       TEXT NOT NULL,
+         created_by TEXT,
+         created_at TEXT NOT NULL
+       )`,
+      `CREATE INDEX IF NOT EXISTS client_files_client ON client_files(client_id, created_at)`,
+    ],
+  },
 ];
 
 /** Применяет недостающие версии. Вызывается при старте сервера и в тестах. */

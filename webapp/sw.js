@@ -34,7 +34,7 @@ const SHELL = [
 
 // Что из API можно отдавать из кэша без сети: журнал, клиенты, справочники, салон.
 // Слоты, вход и здоровье — только сеть: устаревшие слоты опаснее, чем их отсутствие.
-const API_CACHEABLE = /^\/api\/(appointments|journal\/week|clients|staff|services|salon|users|mailings|reports)(\/|\?|$)/;
+const API_CACHEABLE = /^\/api\/(appointments|journal\/week|clients|staff|services|rooms|salon|users|mailings|reports)(\/|\?|$)/;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(

@@ -15,6 +15,11 @@ export const SLOT_STEPS = [10, 15, 20, 30];
 export const LANGS = ['ru', 'tg'];
 /** Тип заведения: от него зависят слова (салон/мастер или клиника/врач/пациент), логика одна. */
 export const KINDS = ['salon', 'clinic'];
+/** Виды файлов в карточке клиента: рентген, фото до, фото после, другое. */
+export const FILE_KINDS = ['xray', 'before', 'after', 'other'];
+export const FILE_MIMES = ['image/jpeg', 'image/png', 'image/webp'];
+/** Предел одного файла после декодирования base64, байт. Браузер сжимает снимок заранее. */
+export const FILE_MAX_BYTES = 3 * 1024 * 1024;
 /** Понедельник первый — так привычнее в РТ. Номера дней — как в JS `Date.getDay()` (0 = воскресенье). */
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
 /** Сегменты рассылок. */
@@ -67,6 +72,20 @@ export const SCHEMAS = {
     color:  { type: 'string',  required: false, max: 16 },
     active: { type: 'boolean', required: false },
     sort:   { type: 'number',  required: false, min: 0, max: 1000 },
+    roomId: { type: 'string',  required: false, max: 64 },    // кабинет по умолчанию; '' — без кабинета
+  },
+  /** Кабинет (рабочее место): два врача не попадут в него одновременно. */
+  room: {
+    name:   { type: 'string',  required: true,  max: 60 },
+    active: { type: 'boolean', required: false },
+    sort:   { type: 'number',  required: false, min: 0, max: 1000 },
+  },
+  /** Файл клиента. data — base64 без префикса data:. */
+  clientFile: {
+    kind: { type: 'string', required: true,  oneOf: FILE_KINDS },
+    mime: { type: 'string', required: true,  oneOf: FILE_MIMES },
+    data: { type: 'string', required: true,  max: Math.ceil(FILE_MAX_BYTES / 3) * 4 + 4 },
+    note: { type: 'string', required: false, max: 200 },
   },
   /** Недельный график: массив дней { weekday, startMin, endMin }; дня нет в массиве — выходной. */
   schedule: {
@@ -82,6 +101,7 @@ export const SCHEMAS = {
     price:       { type: 'number',  required: false, min: 0, max: 1000000 },
     active:      { type: 'boolean', required: false },
     sort:        { type: 'number',  required: false, min: 0, max: 1000 },
+    recallMonths: { type: 'number', required: false, min: 0, max: 36 }, // позвать на повторный визит; 0 — нет
   },
   client: {
     name:        { type: 'string',  required: true,  max: 120 },
@@ -107,6 +127,7 @@ export const SCHEMAS = {
     clientName:  { type: 'string', required: false, max: 120 },
     clientPhone: { type: 'string', required: false, max: 32 },
     note:        { type: 'string', required: false, max: 500 },
+    roomId:      { type: 'string', required: false, max: 64 },   // по умолчанию — кабинет врача
   },
   /** Запись из приложения клиента в Telegram. Имя и телефон — только при первой записи. */
   clientBooking: {
@@ -123,6 +144,7 @@ export const SCHEMAS = {
     startsAt:  { type: 'string', required: false, max: 32 },
     staffId:   { type: 'string', required: false, max: 64 },
     serviceId: { type: 'string', required: false, max: 64 },
+    roomId:    { type: 'string', required: false, max: 64 },
   },
 };
 
