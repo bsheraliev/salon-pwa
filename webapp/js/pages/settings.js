@@ -5,7 +5,7 @@ import { t } from '../i18n.js';
 import { store } from '../store.js';
 import { apiGet, apiPost, apiPatch, apiBase, currentUser, currentSalon, clearSession } from '../api.js';
 import { esc, modal, toast, field } from '../ui.js';
-import { SLOT_STEPS, LANGS, ROLES } from '../../contracts/index.js';
+import { SLOT_STEPS, LANGS, ROLES, KINDS } from '../../contracts/index.js';
 
 export function pageSettings() {
   const user = currentUser() || {};
@@ -30,6 +30,7 @@ export function pageSettings() {
         ${field(t('settings.tz'), `<input id="sTz" maxlength="64" value="${esc(salon.tz || 'Asia/Dushanbe')}" ${dis}>`)}
         ${field(t('settings.lang'), `<select id="sLang" ${dis}>${LANGS.map((l) => `<option value="${l}" ${l === (salon.lang || 'ru') ? 'selected' : ''}>${esc(t('lang.' + l))}</option>`).join('')}</select>`)}
       </div>
+      ${field(t('kind.label'), `<select id="sKind" ${dis}>${KINDS.map((k) => `<option value="${k}" ${k === (salon.kind || 'salon') ? 'selected' : ''}>${esc(t('kind.' + k))}</option>`).join('')}</select>`, t('kind.hint'))}
       ${field(t('settings.bonus'), `<input id="sBonus" type="number" min="0" max="20" step="1" value="${Number(salon.bonusEvery || 0)}" ${dis}>`, t('settings.bonusHint'))}
       ${canEdit ? `<div class="row"><button class="primary" id="saveSalon">${esc(t('common.save'))}</button><span class="err" id="salonErr" hidden></span></div>` : ''}
     </div>
@@ -185,7 +186,7 @@ export function pageSettings() {
       const r = await apiPatch('/api/salon', {
         name: $('#sName').value.trim(), phone: $('#sPhone').value.trim(), address: $('#sAddr').value.trim(),
         tz: $('#sTz').value.trim(), lang: $('#sLang').value, slotStepMin: Number($('#sStep').value),
-        bonusEvery: Number($('#sBonus').value) || 0,
+        bonusEvery: Number($('#sBonus').value) || 0, kind: $('#sKind').value,
       });
       if (!r.ok) { err.textContent = r.error || ''; err.hidden = false; return; }
       store.set('salon', r.data);

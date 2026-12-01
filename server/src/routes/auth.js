@@ -45,7 +45,7 @@ authRouter.post('/register', wrap(async (req, res) => {
 
   const passwordHash = hashPassword(req.body.password);
   const user = await db.tx(async (t) => {
-    const salon = await repo.createSalon({ name: req.body.salonName.trim(), lang: req.body.lang || 'ru' }, t);
+    const salon = await repo.createSalon({ name: req.body.salonName.trim(), lang: req.body.lang || 'ru', kind: req.body.kind || 'salon' }, t);
     return repo.createUser({ salonId: salon.id, name: req.body.name.trim(), phone, passwordHash, role: 'owner' }, t);
   });
   res.status(201).json(ok(await issue(user)));

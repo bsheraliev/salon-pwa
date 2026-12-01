@@ -121,6 +121,9 @@ const RU = {
 
   'role.owner': 'Владелец', 'role.admin': 'Администратор', 'role.master': 'Мастер',
   'lang.ru': 'Русский', 'lang.tg': 'Тоҷикӣ',
+
+  'kind.label': 'Тип заведения', 'kind.salon': 'Салон красоты', 'kind.clinic': 'Клиника',
+  'kind.hint': 'Меняет слова в приложении, боте и приложении клиента: «клиника», «врач», «пациент».',
 };
 
 /** Таджикский (T-17) — ЧЕРНОВИК перевода разработчика, до проверки носителем языка.
@@ -242,10 +245,60 @@ const TG = {
 
   'role.owner': 'Соҳиб', 'role.admin': 'Маъмур', 'role.master': 'Усто',
   'lang.ru': 'Русӣ', 'lang.tg': 'Тоҷикӣ',
+
+  'kind.label': 'Навъи муассиса', 'kind.salon': 'Салони зебоӣ', 'kind.clinic': 'Клиника',
+  'kind.hint': 'Калимаҳоро дар барнома, бот ва барномаи мизоҷ иваз мекунад: «клиника», «духтур».',
+};
+
+/** Тип заведения «клиника» (salons.kind): поверх обычного словаря — врач вместо мастера,
+    клиника вместо салона. В русском «клиент» → «пациент» заменяется во всех строках (склонения
+    совпадают), поэтому здесь только строки про салон и мастера. Экран входа не трогаем: тип ещё
+    неизвестен. Таджикский — черновик, «мизоҷ» оставлен. */
+const CLINIC_RU = {
+  'app.name': 'Запись в клинику',
+  'nav.staff': 'Врачи', 'staff.title': 'Врачи', 'staff.new': 'Новый врач', 'staff.edit': 'Врач',
+  'staff.activeHint': 'Снимите галочку, если врач больше не работает: он пропадёт из журнала и из записи.',
+  'journal.allStaff': 'Все врачи',
+  'journal.noStaff': 'Добавьте врачей и услуги — журнал появится здесь.',
+  'journal.hint': 'Нажмите на свободное место в колонке врача, чтобы записать пациента.',
+  'appt.staff': 'Врач', 'appt.anyStaff': '— любой врач —',
+  'clients.marketing': 'Согласен на новости клиники в Telegram',
+  'clients.consentSrc.salon': 'отмечено клиникой',
+  'settings.salon': 'Клиника', 'settings.lang': 'Язык клиники: бот и напоминания',
+  'settings.linkStaff': 'Карточка врача',
+  'settings.usersHint': 'Администратор ведёт журнал и справочники, врач видит журнал.',
+  'settings.slug': 'Имя клиники в ссылке',
+  'settings.botHint': 'Дайте эту ссылку пациентам: в соцсетях, на визитке, в QR-коде. Открыв её, пациент сразу попадает в запись вашей клиники.',
+  'settings.planFree': 'Бесплатный — один работающий врач, без рассылок',
+  'settings.backupHint': 'Все данные клиники одним файлом: врачи, услуги, пациенты, записи. Только владелец.',
+  'mail.textHint': 'Подстановки: {name} — имя пациента, {salon} — название клиники. Внизу сообщения сам добавится «Отписаться: /stop».',
+  'role.master': 'Врач',
+};
+const CLINIC_TG = {
+  'app.name': 'Қайд ба клиника',
+  'nav.staff': 'Духтурон', 'staff.title': 'Духтурон', 'staff.new': 'Духтури нав', 'staff.edit': 'Духтур',
+  'staff.activeHint': 'Агар духтур дигар кор накунад, қайдро бардоред: ӯ аз ҷадвал ва қайд нопадид мешавад.',
+  'journal.allStaff': 'Ҳамаи духтурон',
+  'journal.noStaff': 'Духтурон ва хизматҳоро илова кунед — ҷадвал дар ин ҷо пайдо мешавад.',
+  'journal.hint': 'Барои қайд кардани мизоҷ ба ҷои холӣ дар сутуни духтур пахш кунед.',
+  'appt.staff': 'Духтур', 'appt.anyStaff': '— ҳар духтур —',
+  'clients.marketing': 'Ба гирифтани хабарҳои клиника дар Telegram розӣ аст',
+  'clients.consentSrc.salon': 'аз ҷониби клиника қайд шуд',
+  'settings.salon': 'Клиника', 'settings.lang': 'Забони клиника: бот ва хотиррасонӣ',
+  'settings.linkStaff': 'Корти духтур',
+  'settings.usersHint': 'Маъмур ҷадвал ва маълумотномаҳоро пеш мебарад, духтур ҷадвалро мебинад.',
+  'settings.slug': 'Номи клиника дар пайванд',
+  'settings.botHint': 'Ин пайвандро ба мизоҷон диҳед: дар шабакаҳои иҷтимоӣ, визитка, QR-код. Мизоҷ онро кушода, якбора ба қайди клиникаи шумо меафтад.',
+  'settings.planFree': 'Ройгон — як духтури корӣ, бе хабарномаҳо',
+  'settings.backupHint': 'Ҳамаи маълумоти клиника дар як файл: духтурон, хизматҳо, мизоҷон, қайдҳо. Танҳо соҳиб.',
+  'mail.textHint': 'Ивазкуниҳо: {name} — номи мизоҷ, {salon} — номи клиника. Дар поёни паём худаш «Даст кашидан: /stop» илова мешавад.',
+  'role.master': 'Духтур',
 };
 
 const DICT = { ru: RU, tg: TG };
+const CLINIC = { ru: CLINIC_RU, tg: CLINIC_TG };
 let lang = 'ru';
+let kind = 'salon';
 
 export function setLang(l) {
   lang = DICT[l] ? l : 'ru';
@@ -253,12 +306,26 @@ export function setLang(l) {
 }
 export const getLang = () => lang;
 
+/** Тип заведения текущего салона: 'salon' | 'clinic'. Без входа — салон. */
+export function setKind(k) { kind = k === 'clinic' ? 'clinic' : 'salon'; }
+export const getKind = () => kind;
+
+const toPatient = (s) => s.replace(/клиент/g, 'пациент').replace(/Клиент/g, 'Пациент');
+
 /**
  * @param {string} key
  * @param {Record<string, string|number>} [vars]
  */
 export function t(key, vars) {
-  let s = DICT[lang]?.[key] ?? RU[key] ?? key;
+  let s;
+  if (kind === 'clinic') {
+    s = CLINIC[lang]?.[key] ?? DICT[lang]?.[key];
+    if (s === undefined) s = CLINIC_RU[key] ?? RU[key];
+    if (s !== undefined && (lang === 'ru' || !DICT[lang]?.[key])) s = toPatient(s);
+  } else {
+    s = DICT[lang]?.[key] ?? RU[key];
+  }
+  s = s ?? key;
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, String(v));
   return s;
 }

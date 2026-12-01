@@ -13,6 +13,8 @@ export const DEFAULT_TZ = 'Asia/Dushanbe';
 /** Шаг сетки свободного времени, минут. */
 export const SLOT_STEPS = [10, 15, 20, 30];
 export const LANGS = ['ru', 'tg'];
+/** Тип заведения: от него зависят слова (салон/мастер или клиника/врач/пациент), логика одна. */
+export const KINDS = ['salon', 'clinic'];
 /** Понедельник первый — так привычнее в РТ. Номера дней — как в JS `Date.getDay()` (0 = воскресенье). */
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
 /** Сегменты рассылок. */
@@ -34,6 +36,7 @@ export const SCHEMAS = {
     phone:     { type: 'string', required: true, max: 32 },
     password:  { type: 'string', required: true, min: 6, max: 128 },
     lang:      { type: 'string', required: false, oneOf: LANGS },
+    kind:      { type: 'string', required: false, oneOf: KINDS },
   },
   login: {
     phone:    { type: 'string', required: true, max: 32 },
@@ -45,6 +48,7 @@ export const SCHEMAS = {
     address:     { type: 'string', required: false, max: 200 },
     tz:          { type: 'string', required: false, max: 64 },
     lang:        { type: 'string', required: false, oneOf: LANGS },
+    kind:        { type: 'string', required: false, oneOf: KINDS },
     slotStepMin: { type: 'number', required: false, oneOf: SLOT_STEPS },
     slug:        { type: 'string', required: false, max: 40 },     // имя салона в ссылке записи
     reminders:   { type: 'boolean', required: false },             // напоминания клиентам в Telegram

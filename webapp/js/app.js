@@ -3,7 +3,7 @@
    Новая страница = запись в ROUTES + функция в PAGES. Оба места, иначе selfCheck() отругается. */
 
 import { store } from './store.js';
-import { t, setLang, getLang } from './i18n.js';
+import { t, setLang, getLang, setKind } from './i18n.js';
 import { apiGet, currentUser, currentSalon, clearSession, outbox, replayOutbox } from './api.js';
 import { toast } from './ui.js';
 import { pageLogin } from './pages/login.js';
@@ -126,6 +126,7 @@ function switchLang(l) {
 
 export function refreshShell() {
   const salon = currentSalon();
+  setKind(salon?.kind);
   setLang(deviceLang());
   paintLang();
   $('#brand').textContent = salon?.name || t('app.name');
@@ -151,6 +152,7 @@ window.selfCheck = selfCheck;
 
 function showLogin() {
   document.body.classList.add('auth');
+  setKind('salon');
   $('#sidebar').innerHTML = '';
   $('#brand').textContent = t('app.name');
   paintLang();

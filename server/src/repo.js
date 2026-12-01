@@ -26,7 +26,7 @@ export class ConflictError extends Error {
 const planNow = (r) => (r.plan === 'pro' && r.plan_until && r.plan_until < new Date().toISOString() ? 'free' : (r.plan || 'free'));
 
 const toSalon = (r) => r && ({
-  id: r.id, name: r.name, tz: r.tz, phone: r.phone, address: r.address, lang: r.lang,
+  id: r.id, name: r.name, tz: r.tz, phone: r.phone, address: r.address, lang: r.lang, kind: r.kind === 'clinic' ? 'clinic' : 'salon',
   slotStepMin: Number(r.slot_step_min), slug: r.slug || '', reminders: r.reminders === undefined || !!Number(r.reminders),
   plan: planNow(r), planUntil: r.plan_until || '', bonusEvery: Number(r.bonus_every || 0), createdAt: r.created_at,
 });
@@ -58,12 +58,12 @@ async function uniqueSlug(name, t = db, excludeId = null) {
   return `${base}-${makeId('').slice(1, 7)}`;
 }
 
-export async function createSalon({ name, lang = 'ru', tz = 'Asia/Dushanbe' }, t = db) {
-  const s = { id: makeId('sl'), name, tz, phone: '', address: '', lang, slotStepMin: 15,
+export async function createSalon({ name, lang = 'ru', kind = 'salon', tz = 'Asia/Dushanbe' }, t = db) {
+  const s = { id: makeId('sl'), name, tz, phone: '', address: '', lang, kind, slotStepMin: 15,
     slug: await uniqueSlug(name, t), reminders: true, createdAt: now() };
-  await t.run(`INSERT INTO salons (id, name, tz, phone, address, lang, slot_step_min, slug, reminders, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
-    [s.id, s.name, s.tz, s.phone, s.address, s.lang, s.slotStepMin, s.slug, s.createdAt]);
+  await t.run(`INSERT INTO salons (id, name, tz, phone, address, lang, kind, slot_step_min, slug, reminders, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+    [s.id, s.name, s.tz, s.phone, s.address, s.lang, s.kind, s.slotStepMin, s.slug, s.createdAt]);
   return s;
 }
 
@@ -81,9 +81,9 @@ export async function updateSalon(id, patch) {
   const cur = await getSalon(id);
   if (!cur) return null;
   const n = merge(cur, patch);
-  await db.run(`UPDATE salons SET name = ?, tz = ?, phone = ?, address = ?, lang = ?, slot_step_min = ?,
+  await db.run(`UPDATE salons SET name = ?, tz = ?, phone = ?, address = ?, lang = ?, kind = ?, slot_step_min = ?,
                 slug = ?, reminders = ?, bonus_every = ? WHERE id = ?`,
-    [n.name, n.tz, n.phone, n.address, n.lang, n.slotStepMin, n.slug, n.reminders ? 1 : 0, n.bonusEvery || 0, id]);
+    [n.name, n.tz, n.phone, n.address, n.lang, n.kind, n.slotStepMin, n.slug, n.reminders ? 1 : 0, n.bonusEvery || 0, id]);
   return n;
 }
 
