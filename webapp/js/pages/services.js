@@ -54,6 +54,7 @@ function openEdit(svc, onSaved) {
       ${field(t('services.duration'), `<input id="dur" type="number" min="5" max="600" step="5" value="${svc?.durationMin ?? 60}">`)}
       ${field(t('services.price'), `<input id="price" type="number" min="0" step="1" value="${svc?.price ?? 0}">`)}
     </div>
+    ${field(t('services.recall'), `<input id="recall" type="number" min="0" max="36" step="1" value="${svc?.recallMonths ?? 0}">`, t('services.recallHint'))}
     ${svc ? `<label class="check"><input type="checkbox" id="active" ${svc.active ? 'checked' : ''}> ${esc(t('common.active'))}</label>
       <p class="muted">${esc(t('services.activeHint'))}</p>` : ''}
     <p class="err" id="err" hidden></p>`;
@@ -64,7 +65,8 @@ function openEdit(svc, onSaved) {
     actions: [
       { label: t('common.cancel') },
       { label: t('common.save'), cls: 'primary', onClick: async ({ close, button }) => {
-        const payload = { name: $('#name').value.trim(), durationMin: Number($('#dur').value), price: Number($('#price').value) };
+        const payload = { name: $('#name').value.trim(), durationMin: Number($('#dur').value), price: Number($('#price').value),
+          recallMonths: Number($('#recall').value) || 0 };
         if (svc) payload.active = $('#active').checked;
         const problems = validate('service', payload);   // тот же контракт, что и на сервере
         if (problems.length) { $('#err').textContent = problems.join('; '); $('#err').hidden = false; return; }

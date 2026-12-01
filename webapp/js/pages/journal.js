@@ -326,6 +326,7 @@ async function openDetails(id, onChange) {
       <dt>${esc(t('appt.client'))}</dt><dd><b>${esc(a.clientName)}</b>${a.clientPhone ? ` · <a href="tel:${esc(a.clientPhone)}">${esc(a.clientPhone)}</a>` : ''}</dd>
       <dt>${esc(t('appt.service'))}</dt><dd>${esc(a.serviceName)} · ${esc(fmtMoney(a.price))}${a.isBonus ? ` · 🎁 ${esc(t('appt.bonus'))}` : ''}</dd>
       <dt>${esc(t('appt.staff'))}</dt><dd>${esc(a.staffName)}</dd>
+      ${a.roomName ? `<dt>${esc(t('appt.room'))}</dt><dd>🚪 ${esc(a.roomName)}</dd>` : ''}
       <dt>${esc(t('appt.time'))}</dt><dd>${esc(fmtDayLong(dayOf(a.startsAt)))}, ${fmtTime(a.startsAt)}–${fmtTime(a.endsAt)}</dd>
       <dt>${esc(t('appt.status'))}</dt><dd><span class="status st-${esc(a.status)}">${esc(t('status.' + a.status))}</span></dd>
     </dl>

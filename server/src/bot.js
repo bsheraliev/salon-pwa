@@ -42,6 +42,9 @@ export const TEXTS = {
     remind24: 'Напоминаем о вашей записи.', remind2: 'Скоро ваша запись.',
     bonusThis: '🎁 Этот визит — бонусный, бесплатно.', bonusLeft: (n) => `До бесплатного визита осталось: ${n}.`,
     unsubscribe: 'Отписаться от новостей салона: /stop',
+    recall: (service, months) => `Пора на повторный визит: <b>${service}</b>. С прошлого раза прошло ${months} мес.`,
+    staffApp: 'Приложение для сотрудников: журнал, пациенты и записи. Вход — по телефону и паролю, которые выдал владелец.',
+    staffAppBtn: 'Открыть журнал', staffNoUrl: 'У сервера не задан публичный адрес — откройте приложение в браузере.',
     min: 'мин', som: 'сом.',
     wd: ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'],
   },
@@ -73,6 +76,9 @@ export const TEXTS = {
     remind24: 'Дар бораи қайди шумо хотиррасон мекунем.', remind2: 'Қайди шумо наздик аст.',
     bonusThis: '🎁 Ин ташриф — бонусӣ, ройгон.', bonusLeft: (n) => `То ташрифи ройгон монд: ${n}.`,
     unsubscribe: 'Аз хабарҳои салон даст кашидан: /stop',
+    recall: (service, months) => `Вақти ташрифи такрорӣ расид: <b>${service}</b>. Аз дафъаи гузашта ${months} моҳ гузашт.`,
+    staffApp: 'Барнома барои кормандон: ҷадвал, мизоҷон ва қайдҳо. Воридшавӣ — бо телефон ва рамзе, ки соҳиб додааст.',
+    staffAppBtn: 'Кушодани ҷадвал', staffNoUrl: 'Суроғаи умумии сервер муайян нашудааст — барномаро дар браузер кушоед.',
     min: 'дақ.', som: 'сомонӣ',
     wd: ['яш', 'дш', 'сш', 'чш', 'пш', 'ҷм', 'шб'],
   },
@@ -92,6 +98,8 @@ export const CLINIC_TEXTS = {
     resumed: 'Новости клиники снова будут приходить.',
     policyNoUrl: 'Политика обработки данных — в приложении клиники (страница policy.html).',
     unsubscribe: 'Отписаться от новостей клиники: /stop',
+    recall: (service, months) => `Пора на профилактический осмотр: <b>${service}</b> — с прошлого визита прошло ${months} мес.`,
+    staffApp: 'Приложение для сотрудников клиники: журнал, пациенты и записи. Вход — по телефону и паролю, которые выдал владелец.',
   },
   tg: {
     noServices: 'Дар клиника ҳоло хизмат барои қайд нест.',
@@ -104,6 +112,7 @@ export const CLINIC_TEXTS = {
     resumed: 'Хабарҳои клиника боз меоянд.',
     policyNoUrl: 'Сиёсати коркарди маълумот — дар барномаи клиника (саҳифаи policy.html).',
     unsubscribe: 'Аз хабарҳои клиника даст кашидан: /stop',
+    recall: (service, months) => `Вақти муоинаи профилактикӣ расид: <b>${service}</b> — аз ташрифи гузашта ${months} моҳ гузашт.`,
   },
 };
 const MERGED = {
@@ -151,6 +160,11 @@ async function onMessage(msg, now) {
   // Согласие на рассылки: действует на все салоны, где клиент записывался через этот аккаунт.
   if (/^\/stop\b/.test(text)) { await repo.setMarketingByTg(userId, false); return tg.sendMessage(chatId, L.stopped); }
   if (/^\/resume\b/.test(text)) { await repo.setMarketingByTg(userId, true); return tg.sendMessage(chatId, L.resumed); }
+  // Приложение для сотрудников (администратор, врач/мастер) — тот же журнал, внутри Telegram.
+  if (/^\/staff\b/.test(text)) {
+    if (!config.publicUrl) return tg.sendMessage(chatId, L.staffNoUrl);
+    return tg.sendMessage(chatId, L.staffApp, inline([[{ text: L.staffAppBtn, web_app: { url: `${config.publicUrl.replace(/\/$/, '')}/` } }]]));
+  }
   if (/^\/policy\b/.test(text)) {
     const url = config.publicUrl ? `${config.publicUrl.replace(/\/$/, '')}/policy.html` : '';
     return tg.sendMessage(chatId, url ? `${L.policy}: ${url}` : L.policyNoUrl);
@@ -184,8 +198,16 @@ async function onCallback(q, now) {
   const chatId = String(q.message?.chat?.id || q.from.id);
   const userId = String(q.from.id);
   const messageId = q.message?.message_id;
-  const data = String(q.data || '');
+  let data = String(q.data || '');
   await tg.answerCallback(q.id);
+
+  // «Записаться» из напоминания о повторном визите: бот общий, поэтому салон — в самой кнопке.
+  if (data.startsWith('rb:')) {
+    const target = await repo.getSalon(data.slice(3));
+    if (!target) return tg.sendMessage(chatId, TEXTS.ru.needLink);
+    await repo.setBotSession(chatId, { salonId: target.id, tgUserId: userId, state: 'menu' });
+    data = 'book';
+  }
 
   const s = await repo.getBotSession(chatId);
   if (!s) return tg.sendMessage(chatId, TEXTS.ru.needLink);

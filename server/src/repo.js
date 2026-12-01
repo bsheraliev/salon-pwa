@@ -143,7 +143,7 @@ export const purgeSessions = () => db.run('DELETE FROM sessions WHERE expires_at
 
 const toStaff = (r) => r && ({
   id: r.id, salonId: r.salon_id, name: r.name, phone: r.phone, color: r.color,
-  active: !!Number(r.active), sort: Number(r.sort), createdAt: r.created_at,
+  active: !!Number(r.active), sort: Number(r.sort), roomId: r.room_id || '', createdAt: r.created_at,
 });
 
 export async function listStaff(salonId, { includeInactive = false } = {}) {
@@ -155,11 +155,11 @@ export async function listStaff(salonId, { includeInactive = false } = {}) {
 export const getStaff = async (salonId, id) =>
   toStaff(await db.get('SELECT * FROM staff WHERE id = ? AND salon_id = ?', [id, salonId]));
 
-export async function createStaff(salonId, { name, phone = '', color = '', active = true, sort = 0 }) {
-  const s = { id: makeId('st'), salonId, name, phone, color, active, sort, createdAt: now() };
-  await db.run(`INSERT INTO staff (id, salon_id, name, phone, color, active, sort, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [s.id, salonId, name, phone, color, active ? 1 : 0, sort, s.createdAt]);
+export async function createStaff(salonId, { name, phone = '', color = '', active = true, sort = 0, roomId = '' }) {
+  const s = { id: makeId('st'), salonId, name, phone, color, active, sort, roomId, createdAt: now() };
+  await db.run(`INSERT INTO staff (id, salon_id, name, phone, color, active, sort, room_id, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [s.id, salonId, name, phone, color, active ? 1 : 0, sort, roomId, s.createdAt]);
   return s;
 }
 
@@ -167,8 +167,8 @@ export async function updateStaff(salonId, id, patch) {
   const cur = await getStaff(salonId, id);
   if (!cur) return null;
   const n = merge(cur, patch);
-  await db.run('UPDATE staff SET name = ?, phone = ?, color = ?, active = ?, sort = ? WHERE id = ?',
-    [n.name, n.phone, n.color, n.active ? 1 : 0, n.sort, id]);
+  await db.run('UPDATE staff SET name = ?, phone = ?, color = ?, active = ?, sort = ?, room_id = ? WHERE id = ?',
+    [n.name, n.phone, n.color, n.active ? 1 : 0, n.sort, n.roomId || '', id]);
   return n;
 }
 
@@ -222,7 +222,7 @@ export async function daysOffForDay(salonId, day) {
 
 const toService = (r) => r && ({
   id: r.id, salonId: r.salon_id, name: r.name, durationMin: Number(r.duration_min), price: Number(r.price),
-  active: !!Number(r.active), sort: Number(r.sort), createdAt: r.created_at,
+  active: !!Number(r.active), sort: Number(r.sort), recallMonths: Number(r.recall_months || 0), createdAt: r.created_at,
 });
 
 export async function listServices(salonId, { includeInactive = false } = {}) {
@@ -234,11 +234,11 @@ export async function listServices(salonId, { includeInactive = false } = {}) {
 export const getService = async (salonId, id) =>
   toService(await db.get('SELECT * FROM services WHERE id = ? AND salon_id = ?', [id, salonId]));
 
-export async function createService(salonId, { name, durationMin, price = 0, active = true, sort = 0 }) {
-  const s = { id: makeId('sv'), salonId, name, durationMin, price, active, sort, createdAt: now() };
-  await db.run(`INSERT INTO services (id, salon_id, name, duration_min, price, active, sort, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [s.id, salonId, name, durationMin, price, active ? 1 : 0, sort, s.createdAt]);
+export async function createService(salonId, { name, durationMin, price = 0, active = true, sort = 0, recallMonths = 0 }) {
+  const s = { id: makeId('sv'), salonId, name, durationMin, price, active, sort, recallMonths, createdAt: now() };
+  await db.run(`INSERT INTO services (id, salon_id, name, duration_min, price, active, sort, recall_months, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [s.id, salonId, name, durationMin, price, active ? 1 : 0, sort, recallMonths, s.createdAt]);
   return s;
 }
 
@@ -246,10 +246,66 @@ export async function updateService(salonId, id, patch) {
   const cur = await getService(salonId, id);
   if (!cur) return null;
   const n = merge(cur, patch);
-  await db.run('UPDATE services SET name = ?, duration_min = ?, price = ?, active = ?, sort = ? WHERE id = ?',
-    [n.name, n.durationMin, n.price, n.active ? 1 : 0, n.sort, id]);
+  await db.run('UPDATE services SET name = ?, duration_min = ?, price = ?, active = ?, sort = ?, recall_months = ? WHERE id = ?',
+    [n.name, n.durationMin, n.price, n.active ? 1 : 0, n.sort, n.recallMonths || 0, id]);
   return n;
 }
+
+// ───────────────────────── Кабинеты
+
+const toRoom = (r) => r && ({ id: r.id, salonId: r.salon_id, name: r.name, active: !!Number(r.active), sort: Number(r.sort), createdAt: r.created_at });
+
+export async function listRooms(salonId, { includeInactive = false } = {}) {
+  const sql = 'SELECT * FROM rooms WHERE salon_id = ?' + (includeInactive ? '' : ' AND active = 1') + ' ORDER BY sort, created_at';
+  return (await db.all(sql, [salonId])).map(toRoom);
+}
+
+export const getRoom = async (salonId, id) =>
+  toRoom(await db.get('SELECT * FROM rooms WHERE id = ? AND salon_id = ?', [id, salonId]));
+
+export async function createRoom(salonId, { name, active = true, sort = 0 }) {
+  const r = { id: makeId('rm'), salonId, name, active, sort, createdAt: now() };
+  await db.run('INSERT INTO rooms (id, salon_id, name, active, sort, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    [r.id, salonId, name, active ? 1 : 0, sort, r.createdAt]);
+  return r;
+}
+
+export async function updateRoom(salonId, id, patch) {
+  const cur = await getRoom(salonId, id);
+  if (!cur) return null;
+  const n = merge(cur, patch);
+  await db.run('UPDATE rooms SET name = ?, active = ?, sort = ? WHERE id = ?', [n.name, n.active ? 1 : 0, n.sort, id]);
+  return n;
+}
+
+// ───────────────────────── Снимки и фото клиента
+
+const toFileMeta = (r) => r && ({ id: r.id, clientId: r.client_id, kind: r.kind, note: r.note, mime: r.mime,
+  size: Number(r.size), createdBy: r.created_by, createdAt: r.created_at });
+
+export const listClientFiles = async (salonId, clientId) =>
+  (await db.all(`SELECT id, client_id, kind, note, mime, size, created_by, created_at FROM client_files
+                 WHERE salon_id = ? AND client_id = ? ORDER BY created_at DESC`, [salonId, clientId])).map(toFileMeta);
+
+export async function addClientFile(salonId, clientId, { kind, note = '', mime, size, data, createdBy = null }) {
+  const f = { id: makeId('fl'), clientId, kind, note, mime, size, createdBy, createdAt: now() };
+  await db.run(`INSERT INTO client_files (id, salon_id, client_id, kind, note, mime, size, data, created_by, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [f.id, salonId, clientId, kind, note, mime, size, data, createdBy, f.createdAt]);
+  return f;
+}
+
+/** Файл целиком (с данными) — только своего салона. */
+export async function getClientFile(salonId, id) {
+  const r = await db.get('SELECT * FROM client_files WHERE id = ? AND salon_id = ?', [id, salonId]);
+  return r && { ...toFileMeta(r), data: r.data };
+}
+
+export const deleteClientFile = async (salonId, id) =>
+  (await db.run('DELETE FROM client_files WHERE id = ? AND salon_id = ?', [id, salonId])).changes > 0;
+
+/** Сколько места занимают файлы салона, байт. */
+export const filesBytes = async (salonId) =>
+  Number((await db.get('SELECT COALESCE(SUM(size), 0) AS n FROM client_files WHERE salon_id = ?', [salonId]))?.n || 0);
 
 // ───────────────────────── Клиенты
 
@@ -278,6 +334,7 @@ export async function eraseClient(salonId, id) {
     await t.run(`UPDATE appointments SET status = 'cancelled', note = '', updated_at = ?
                  WHERE client_id = ? AND status = 'booked' AND starts_at > ?`, [ts, id, ts]);
     await t.run(`UPDATE appointments SET note = '' WHERE client_id = ?`, [id]);
+    await t.run('DELETE FROM client_files WHERE client_id = ?', [id]);   // снимки и фото — тоже личные данные
     await t.run(`UPDATE clients SET name = 'Данные удалены', phone = '', note = '', search = '', birthday = '',
                    tg_user_id = '', tg_chat_id = '', marketing_ok = 0, deleted_at = ? WHERE id = ?`, [ts, id]);
     return true;
@@ -530,6 +587,9 @@ export async function exportSalon(salonId) {
     exportedAt: now(), salon,
     staff,
     services: (await db.all('SELECT * FROM services WHERE salon_id = ? ORDER BY created_at', [salonId])).map(toService),
+    rooms: (await db.all('SELECT * FROM rooms WHERE salon_id = ? ORDER BY created_at', [salonId])).map(toRoom),
+    // Снимки и фото — только список: сами картинки в копию не входят (объём).
+    files: (await db.all('SELECT id, client_id, kind, note, mime, size, created_by, created_at FROM client_files WHERE salon_id = ? ORDER BY created_at', [salonId])).map(toFileMeta),
     clients: (await db.all('SELECT * FROM clients WHERE salon_id = ? ORDER BY created_at', [salonId])).map(toClient),
     appointments: (await db.all(APPT_SELECT + ' WHERE a.salon_id = ? ORDER BY a.starts_at', [salonId])).map(toAppt),
   };
@@ -544,11 +604,12 @@ export async function clientsWithService(salonId, serviceId) {
 
 const APPT_SELECT = `
   SELECT a.*, s.name AS staff_name, sv.name AS service_name, c.name AS client_name, c.phone AS client_phone,
-         c.tg_chat_id AS client_tg_chat, c.tg_user_id AS client_tg_user
+         c.tg_chat_id AS client_tg_chat, c.tg_user_id AS client_tg_user, rm.name AS room_name
   FROM appointments a
   JOIN staff s ON s.id = a.staff_id
   JOIN services sv ON sv.id = a.service_id
-  JOIN clients c ON c.id = a.client_id`;
+  JOIN clients c ON c.id = a.client_id
+  LEFT JOIN rooms rm ON rm.id = a.room_id`;
 
 const toAppt = (r) => r && ({
   id: r.id, salonId: r.salon_id, staffId: r.staff_id, serviceId: r.service_id, clientId: r.client_id,
@@ -556,6 +617,7 @@ const toAppt = (r) => r && ({
   source: r.source, createdBy: r.created_by, createdAt: r.created_at, updatedAt: r.updated_at,
   staffName: r.staff_name, serviceName: r.service_name, clientName: r.client_name, clientPhone: r.client_phone,
   clientTgChat: r.client_tg_chat || '', clientTgUser: r.client_tg_user || '', isBonus: !!Number(r.is_bonus || 0),
+  roomId: r.room_id || '', roomName: r.room_name || '',
 });
 
 /** Ближайшие живые записи клиента (для «Мои записи» в боте). */
@@ -575,6 +637,31 @@ export async function dueReminders(kind, fromIso, toIso) {
       AND a.starts_at > ? AND a.starts_at <= ? AND a.${col} = 0 ORDER BY a.starts_at`, [fromIso, toIso])).map(toAppt);
 }
 
+/**
+ * Состоявшиеся визиты, после которых по услуге положено позвать на повторный (services.recall_months),
+ * и о которых ещё не звали. Решение «пора / уже не надо» — в reminders.js (сроки в месяцах проще в JS).
+ * upcoming — у клиента есть будущая запись; later — после этого визита был такой же.
+ */
+export async function recallCandidates(beforeIso, nowIso) {
+  return (await db.all(`SELECT a.id, a.salon_id, a.client_id, a.service_id, a.starts_at,
+      sv.name AS service_name, sv.recall_months, c.tg_chat_id, c.deleted_at, sl.reminders,
+      (SELECT COUNT(*) FROM appointments b WHERE b.client_id = a.client_id AND b.status = 'booked' AND b.starts_at > ?) AS upcoming,
+      (SELECT COUNT(*) FROM appointments b WHERE b.client_id = a.client_id AND b.service_id = a.service_id
+         AND b.status = 'done' AND b.starts_at > a.starts_at) AS later
+    FROM appointments a
+    JOIN services sv ON sv.id = a.service_id
+    JOIN clients c ON c.id = a.client_id
+    JOIN salons sl ON sl.id = a.salon_id
+    WHERE a.status = 'done' AND a.recalled = 0 AND sv.recall_months > 0 AND a.starts_at < ?
+    ORDER BY a.starts_at`, [nowIso, beforeIso])).map((r) => ({
+    id: r.id, salonId: r.salon_id, clientId: r.client_id, serviceId: r.service_id, startsAt: r.starts_at,
+    serviceName: r.service_name, recallMonths: Number(r.recall_months), tgChatId: r.tg_chat_id || '',
+    deleted: !!r.deleted_at, reminders: !!Number(r.reminders), upcoming: Number(r.upcoming) > 0, later: Number(r.later) > 0,
+  }));
+}
+
+export const markRecalled = (id) => db.run('UPDATE appointments SET recalled = 1 WHERE id = ?', [id]);
+
 export const markReminded = (id, kind) =>
   db.run(`UPDATE appointments SET ${kind === '24' ? 'reminded24' : 'reminded2'} = 1 WHERE id = ?`, [id]);
 
@@ -593,9 +680,9 @@ export const getAppointment = async (salonId, id) =>
 
 /** Живые записи мастера, пересекающие [from, to): для расчёта слотов. */
 export async function listBusy(salonId, from, to) {
-  return (await db.all(`SELECT staff_id, starts_at, ends_at FROM appointments
+  return (await db.all(`SELECT staff_id, room_id, starts_at, ends_at FROM appointments
                         WHERE salon_id = ? AND status <> 'cancelled' AND starts_at < ? AND ends_at > ?`,
-    [salonId, to, from])).map((r) => ({ staffId: r.staff_id, startsAt: r.starts_at, endsAt: r.ends_at }));
+    [salonId, to, from])).map((r) => ({ staffId: r.staff_id, roomId: r.room_id || '', startsAt: r.starts_at, endsAt: r.ends_at }));
 }
 
 /** Есть ли у мастера живая запись, пересекающая [startsAt, endsAt). Вызывать внутри транзакции. */
@@ -606,6 +693,21 @@ async function hasClash(t, staffId, startsAt, endsAt, excludeId = null) {
   if (excludeId) { sql += ' AND id <> ?'; params.push(excludeId); }
   return !!(await t.get(sql, params));
 }
+
+/** Занят ли кабинет живой записью, пересекающей [startsAt, endsAt). '' — без кабинета, не занят. */
+async function hasRoomClash(t, roomId, startsAt, endsAt, excludeId = null) {
+  if (!roomId) return false;
+  let sql = `SELECT id FROM appointments WHERE room_id = ? AND status <> 'cancelled'
+             AND starts_at < ? AND ends_at > ?`;
+  const params = [roomId, endsAt, startsAt];
+  if (excludeId) { sql += ' AND id <> ?'; params.push(excludeId); }
+  return !!(await t.get(sql, params));
+}
+
+/** Кабинет по умолчанию у мастера (внутри транзакции). */
+const staffRoom = async (t, staffId) => (await t.get('SELECT room_id FROM staff WHERE id = ?', [staffId]))?.room_id || '';
+
+export const ROOM_BUSY = 'в это время кабинет занят';
 
 /**
  * Создание записи с защитой от двойной записи: транзакция, в PostgreSQL ещё и блокировка
@@ -634,6 +736,10 @@ export async function createAppointment(salonId, a) {
   const id = await db.tx(async (t) => {
     if (t.kind === 'postgres') await t.run('SELECT id FROM staff WHERE id = ? FOR UPDATE', [a.staffId]);
     if (await hasClash(t, a.staffId, a.startsAt, a.endsAt)) throw new ConflictError();
+    // Кабинет: явно выбранный или кабинет врача. Блокировки всегда в порядке «мастер → кабинет».
+    const roomId = a.roomId !== undefined ? a.roomId : await staffRoom(t, a.staffId);
+    if (roomId && t.kind === 'postgres') await t.run('SELECT id FROM rooms WHERE id = ? FOR UPDATE', [roomId]);
+    if (await hasRoomClash(t, roomId, a.startsAt, a.endsAt)) throw new ConflictError(ROOM_BUSY);
     const client = a.clientId
       ? { id: a.clientId }
       : await findOrCreateClient(salonId, { name: a.clientName, phone: a.clientPhone || '' }, t);
@@ -644,10 +750,10 @@ export async function createAppointment(salonId, a) {
     const apptId = makeId('ap');
     const ts = now();
     await t.run(`INSERT INTO appointments (id, salon_id, staff_id, service_id, client_id, starts_at, ends_at,
-                   status, price, note, source, created_by, created_at, updated_at, is_bonus)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, 'booked', ?, ?, ?, ?, ?, ?, ?)`,
+                   status, price, note, source, created_by, created_at, updated_at, is_bonus, room_id)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, 'booked', ?, ?, ?, ?, ?, ?, ?, ?)`,
       [apptId, salonId, a.staffId, a.serviceId, client.id, a.startsAt, a.endsAt,
-        isBonus ? 0 : (a.price || 0), a.note || '', a.source || 'app', a.createdBy || null, ts, ts, isBonus ? 1 : 0]);
+        isBonus ? 0 : (a.price || 0), a.note || '', a.source || 'app', a.createdBy || null, ts, ts, isBonus ? 1 : 0, roomId]);
     return apptId;
   }).catch(rethrowUnique);
   return getAppointment(salonId, id);
@@ -659,15 +765,19 @@ export async function updateAppointment(salonId, id, patch) {
   if (!cur) return null;
   const n = merge(cur, patch);
   const timeChanged = n.staffId !== cur.staffId || n.startsAt !== cur.startsAt || n.endsAt !== cur.endsAt
-    || (cur.status === 'cancelled' && n.status !== 'cancelled');
+    || (cur.status === 'cancelled' && n.status !== 'cancelled') || (patch.roomId !== undefined && patch.roomId !== cur.roomId);
   await db.tx(async (t) => {
+    // Сменили врача, а кабинет явно не выбран — запись переезжает в кабинет нового врача.
+    if (patch.roomId === undefined && n.staffId !== cur.staffId) n.roomId = await staffRoom(t, n.staffId);
     if (timeChanged && n.status !== 'cancelled') {
       if (t.kind === 'postgres') await t.run('SELECT id FROM staff WHERE id = ? FOR UPDATE', [n.staffId]);
       if (await hasClash(t, n.staffId, n.startsAt, n.endsAt, id)) throw new ConflictError();
+      if (n.roomId && t.kind === 'postgres') await t.run('SELECT id FROM rooms WHERE id = ? FOR UPDATE', [n.roomId]);
+      if (await hasRoomClash(t, n.roomId, n.startsAt, n.endsAt, id)) throw new ConflictError(ROOM_BUSY);
     }
     await t.run(`UPDATE appointments SET staff_id = ?, service_id = ?, starts_at = ?, ends_at = ?, status = ?,
-                   price = ?, note = ?, updated_at = ? WHERE id = ?`,
-      [n.staffId, n.serviceId, n.startsAt, n.endsAt, n.status, n.price, n.note, now(), id]);
+                   price = ?, note = ?, room_id = ?, updated_at = ? WHERE id = ?`,
+      [n.staffId, n.serviceId, n.startsAt, n.endsAt, n.status, n.price, n.note, n.roomId || '', now(), id]);
     // Время изменилось — о новом нужно напомнить заново.
     if (n.startsAt !== cur.startsAt) await t.run('UPDATE appointments SET reminded24 = 0, reminded2 = 0 WHERE id = ?', [id]);
   }).catch(rethrowUnique);
@@ -676,6 +786,8 @@ export async function updateAppointment(salonId, id, patch) {
 
 /** Уникальный индекс сработал (тот же старт у мастера) — это тоже «занято», а не 500. */
 function rethrowUnique(e) {
+  if (e instanceof ConflictError) throw e;
+  if (/appts_room_no_double|room_id/.test(String(e?.message || '') + String(e?.constraint || ''))) throw new ConflictError(ROOM_BUSY);
   if (/UNIQUE|unique|23505/.test(String(e?.message || e?.code))) throw new ConflictError();
   throw e;
 }
