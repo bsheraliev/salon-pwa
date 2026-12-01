@@ -4,7 +4,7 @@
 import { t } from '../i18n.js';
 import { apiPost, saveSession } from '../api.js';
 import { esc, field } from '../ui.js';
-import { validate } from '../../contracts/index.js';
+import { validate, KINDS } from '../../contracts/index.js';
 
 /** @param {{onDone: () => void}} p */
 export function pageLogin({ onDone }) {
@@ -26,6 +26,7 @@ export function pageLogin({ onDone }) {
 
       <form id="fReg" hidden autocomplete="on">
         ${field(t('login.salonName'), '<input id="rSalon" maxlength="120" required>')}
+        ${field(t('kind.label'), `<select id="rKind">${KINDS.map((k) => `<option value="${k}">${esc(t('kind.' + k))}</option>`).join('')}</select>`)}
         ${field(t('login.yourName'), '<input id="rName" maxlength="120" autocomplete="name" required>')}
         ${field(t('login.phone'), '<input id="rPhone" inputmode="tel" autocomplete="username" placeholder="9xx xxx xxx" required>', t('login.hint'))}
         ${field(t('login.password'), '<input id="rPass" type="password" autocomplete="new-password" minlength="6" required>')}
@@ -73,7 +74,7 @@ export function pageLogin({ onDone }) {
     e.preventDefault();
     submit('/api/auth/register', 'register', {
       salonName: $('#rSalon').value.trim(), name: $('#rName').value.trim(),
-      phone: $('#rPhone').value.trim(), password: $('#rPass').value,
+      phone: $('#rPhone').value.trim(), password: $('#rPass').value, kind: $('#rKind').value,
     }, $('#fReg'));
   };
 

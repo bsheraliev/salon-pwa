@@ -214,6 +214,13 @@ export const MIGRATIONS = [
       `ALTER TABLE clients ADD COLUMN deleted_at TEXT NOT NULL DEFAULT ''`,
     ],
   },
+  {
+    // Тип заведения: salon | clinic. Меняет только слова в интерфейсе и боте.
+    version: 8,
+    statements: [
+      `ALTER TABLE salons ADD COLUMN kind TEXT NOT NULL DEFAULT 'salon'`,
+    ],
+  },
 ];
 
 /** Применяет недостающие версии. Вызывается при старте сервера и в тестах. */

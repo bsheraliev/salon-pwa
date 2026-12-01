@@ -47,13 +47,18 @@ const TEXTS = {
     wd: ['яш', 'дш', 'сш', 'чш', 'пш', 'ҷм', 'шб'], error: 'Нашуд. Бори дигар кӯшиш кунед.',
   },
 };
+/** Клиника (salon.kind = 'clinic'): врач вместо мастера. Пока салон не загружен — общие тексты. */
+const CLINIC = {
+  ru: { anyStaff: 'Любой врач', staff: 'Врач' },
+  tg: { anyStaff: 'Ҳар духтур', staff: 'Духтур' },
+};
 let L = TEXTS.ru;
 const LANG_KEY = 'salon-client-lang';
 const savedLang = () => { try { return localStorage.getItem(LANG_KEY) || ''; } catch { return ''; } };
 /** Язык клиента: выбранный им самим, иначе язык салона. */
 function applyLang(code) {
   const l = TEXTS[code] ? code : 'ru';
-  L = TEXTS[l];
+  L = home?.salon?.kind === 'clinic' ? { ...TEXTS[l], ...CLINIC[l] } : TEXTS[l];
   document.documentElement.lang = l;
   return l;
 }

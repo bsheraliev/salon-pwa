@@ -53,7 +53,7 @@ clientRouter.get('/:slug', wrap(async (req, res) => {
   const upcoming = client ? await repo.listUpcomingForClient(salon.id, client.id, new Date().toISOString()) : [];
   const today = todayIn(salon.tz);
   res.json(ok({
-    salon: { name: salon.name, address: salon.address, phone: salon.phone, lang: salon.lang, slug: salon.slug, bonusEvery: salon.bonusEvery },
+    salon: { name: salon.name, address: salon.address, phone: salon.phone, lang: salon.lang, kind: salon.kind, slug: salon.slug, bonusEvery: salon.bonusEvery },
     services: (await repo.listServices(salon.id)).map((s) => ({ id: s.id, name: s.name, durationMin: s.durationMin, price: s.price })),
     staff: (await repo.listStaff(salon.id)).map((s) => ({ id: s.id, name: s.name })),
     days: Array.from({ length: DAYS_AHEAD }, (_, i) => { const date = addDays(today, i); return { date, weekday: weekdayOf(date) }; }),

@@ -12,7 +12,7 @@
 Стек из шаблона «Замина»: vanilla-JS PWA без сборки + Node/Express + голый SQL (SQLite локально,
 PostgreSQL в проде) + Vitest + GitHub Actions + Render. План S1–S6 в коде закрыт.
 **Прод:** https://salon-api-5pjf.onrender.com — Render, сервис `salon-api` (free, Frankfurt), авто-деплой из `main`; база Neon,
-проект «Appointment» (`frosty-hill-26795184`, PostgreSQL 18). Бот ещё не подключён (нет `BOT_TOKEN`).
+проект «Appointment» (`frosty-hill-26795184`, PostgreSQL 18). Бот @AppointmentApp_bot подключён (`BOT_TOKEN` на Render).
 Слияние в `main` = выкатка на прод. Репозиторий приватный.
 
 ## Правила
@@ -37,6 +37,8 @@ PostgreSQL в проде) + Vitest + GitHub Actions + Render. План S1–S6 �
 - **Контракты.** Форма данных клиент↔сервер — только `contracts/index.js`. Поменял поле — там.
 - **Тексты.** Интерфейс — `webapp/js/i18n.js` (RU и TG), бот — `TEXTS` в `server/src/bot.js`.
   Новая строка — сразу в оба языка; таджикский помечен черновиком до проверки носителем.
+  Строка со словом «салон» или «мастер» — ещё и в словарь клиники (`CLINIC_RU`/`CLINIC_TG`,
+  `CLINIC_TEXTS`, `CLINIC` в приложении клиента): у `salons.kind = 'clinic'` там «клиника» и «врач».
 - **Зависимости.** Новая строка в `package.json` — отдельно обоснованная (решение в DECISIONS.md).
   Сейчас их три: express, pg, qrcode.
 - **Секреты** (`DATABASE_URL`, `BOT_TOKEN`, `ADMIN_TOKEN`, `ALIF_TOKEN`, `ALIF_SECRET`) и цену тарифа
@@ -73,7 +75,7 @@ npm run check
 | Проводник (инструкция) | исходник `docs/guide.html` → `npm run guide` → `webapp/guide.html`; при новых экранах и кнопках обновлять шаги |
 | Тексты RU/TG | `webapp/js/i18n.js`; политика данных — `webapp/policy.html`; сверка с законом РТ — `docs/LEGAL-TJ.md` |
 | API | `server/src/server.js` → `routes/auth` (вход, лимит попыток), `salon` (настройки, пользователи, QR), `catalog` (мастера, графики, услуги, лимит тарифа), `booking` (слоты, журнал, записи, клиенты), `mailings`, `reports` (отчёт, копия салона), `telegram` (webhook), `admin` (владелец сервиса: салоны, тарифы) |
-| Данные | `server/src/repo.js` (весь SQL), `schema.js` (миграции v1–v4), `db.js` → `db.sqlite.js` / `db.pg.js` |
+| Данные | `server/src/repo.js` (весь SQL), `schema.js` (миграции v1–v8), `db.js` → `db.sqlite.js` / `db.pg.js` |
 | Время и слоты | `server/src/tz.js`, `slots.js`, `booking.js` (общий расчёт для API и бота) |
 | Бот | `server/src/telegram.js` (клиент Bot API, сеть подменяется в тестах), `bot.js` (сценарий и тексты), `reminders.js`, `slug.js` |
 | Приложение клиента в Telegram | `webapp/client/` (свой шелл и тексты), `server/src/routes/client.js`, `server/src/tma.js` (подпись initData), `scripts/tma-link.js` |
