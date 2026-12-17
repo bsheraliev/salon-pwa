@@ -37,7 +37,7 @@ npm run dev
    Регион сервиса — Frankfurt (задан в `render.yaml`): политика данных обещает хранение в Германии.
 3. `CORS_ORIGIN` оставить `*`, пока приложение живёт на том же адресе, что и API.
 
-**Проверка:** `https://salon-api.onrender.com/api/health?deep=1` → `{"ok":true,"data":{"db":"postgres",…}}`;
+**Проверка:** `https://salon-api-5pjf.onrender.com/api/health?deep=1` → `{"ok":true,"data":{"db":"postgres",…}}`;
 открыть корень — экран входа; зарегистрировать салон; версия в шапке совпадает с
 `webapp/js/version.js`.
 
@@ -135,10 +135,10 @@ service worker, второй — применяется), версия в шап
 Переключает владелец сервиса (не салона) по токену `ADMIN_TOKEN` из окружения Render:
 
 ```bash
-curl -H "Authorization: Bearer <ADMIN_TOKEN>" https://salon-api.onrender.com/api/admin/salons
+curl -H "Authorization: Bearer <ADMIN_TOKEN>" https://salon-api-5pjf.onrender.com/api/admin/salons
 ```
 ```bash
-curl -X POST -H "Authorization: Bearer <ADMIN_TOKEN>" -H "content-type: application/json" -d "{\"plan\":\"pro\"}" https://salon-api.onrender.com/api/admin/salons/<id салона>/plan
+curl -X POST -H "Authorization: Bearer <ADMIN_TOKEN>" -H "content-type: application/json" -d "{\"plan\":\"pro\"}" https://salon-api-5pjf.onrender.com/api/admin/salons/<id салона>/plan
 ```
 **Оплата салоном (Alif).** По умолчанию выключена: тариф включается руками, как выше. Чтобы салон
 платил сам, владелец сервиса задаёт в Render → Environment четыре переменные: `PAYMENT_PROVIDER=alif`,
