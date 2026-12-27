@@ -15,7 +15,7 @@ https://claude.ai/artifact/RKbj3Dgy8rxaqKuknHtxZJ. Его копия в репо
 | Хранение данных | PostgreSQL на сервере (Neon), локально SQLite через `node:sqlite` |
 | ИИ | Не нужен в MVP; `ai.js` из шаблона не взят |
 | Деплой | Render (сервер отдаёт и API, и PWA) + Neon; GitHub Pages — опция для PWA позже |
-| Владелец репозитория | bsheraliev (GitHub), репозиторий приватный |
+| Владелец репозитория | bsheraliev (GitHub), репозиторий публичный (решение 2026-12-27) |
 
 ## Журнал решений
 
