@@ -10,3 +10,5 @@ desktop.ini
 ~$*
 .vscode/
 coverage/
+CLAUDE.local.md
+.claude/settings.local.json
