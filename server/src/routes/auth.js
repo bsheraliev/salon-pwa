@@ -64,15 +64,16 @@ authRouter.post('/login', wrap(async (req, res) => {
   const ip = clientIp(req);
   const wait = Math.max(byPhone.retryAfter(phone), byIp.retryAfter(ip));
   if (wait) return tooMany(res, wait);
+  byPhone.fail(phone);
+  byIp.fail(ip);
 
   const found = await repo.findUserByPhone(phone);
   if (!found || !verifyPassword(req.body.password, found.passwordHash)) {
-    byPhone.fail(phone);
-    byIp.fail(ip);
     return res.status(401).json(fail('неверный телефон или пароль'));
   }
-  if (!found.user.active) return res.status(401).json(fail('доступ отключён'));
   byPhone.reset(phone);
+  byIp.undo(ip);
+  if (!found.user.active) return res.status(401).json(fail('доступ отключён'));
   res.json(ok(await issue(found.user)));
 }));
 
@@ -85,10 +86,10 @@ authRouter.post('/password', requireAuth, wrap(async (req, res) => {
   check('passwordChange', req.body);
   const wait = byUser.retryAfter(req.user.id);
   if (wait) return tooMany(res, wait, 'попыток');
+  byUser.fail(req.user.id);
   const found = await repo.findUserById(req.user.id);
   // 400, а не 401: на 401 приложение считает сеанс закрытым и выходит.
   if (!found || !verifyPassword(req.body.oldPassword, found.passwordHash)) {
-    byUser.fail(req.user.id);
     throw httpError(400, 'текущий пароль не подошёл');
   }
   byUser.reset(req.user.id);
@@ -106,12 +107,11 @@ authRouter.post('/reset', wrap(async (req, res) => {
   const ip = clientIp(req);
   const wait = byIp.retryAfter(ip);
   if (wait) return tooMany(res, wait, 'попыток');
+  byIp.fail(ip);
   const found = await checkResetToken(req.body.token);
   const done = found && await repo.setPassword(found.user.id, hashPassword(req.body.newPassword), { oldHash: found.passwordHash });
-  if (!done) {
-    byIp.fail(ip);
-    throw httpError(400, 'ссылка устарела или уже использована — получите новую в боте: /password');
-  }
+  if (!done) throw httpError(400, 'ссылка устарела или уже использована — получите новую в боте: /password');
+  byIp.undo(ip);
   byPhone.reset(found.user.phone);
   res.json(ok(await issue(found.user)));
 }));

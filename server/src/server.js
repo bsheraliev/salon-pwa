@@ -93,6 +93,11 @@ export function createApp() {
 
   // Ошибки: свои — с их статусом, чужие — 500 и в лог. Битый JSON от express.json — 400.
   app.use((err, _req, res, _next) => {
+    // PostgreSQL не принял само значение: нулевой байт в тексте (22021), не число (22P02), число вне границ (22003).
+    if (['22021', '22P02', '22003'].includes(err.code)) {
+      console.warn('[api] база не приняла значение:', err.code, err.message);
+      return res.status(400).json(fail('недопустимое значение'));
+    }
     const status = err.status || (err.type === 'entity.parse.failed' ? 400 : 500);
     if (status >= 500) console.error('[api]', err);
     // Текст ошибок 5xx наружу не отдаём, кроме написанных для пользователя (expose: true).
