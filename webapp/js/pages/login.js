@@ -2,7 +2,7 @@
 /* Экран входа и регистрации нового салона. Пароль нигде не сохраняется — только токен. */
 
 import { t } from '../i18n.js';
-import { apiPost, saveSession } from '../api.js';
+import { apiGet, apiPost, clearSession, saveSession } from '../api.js';
 import { esc, field } from '../ui.js';
 import { validate, KINDS } from '../../contracts/index.js';
 
@@ -22,6 +22,11 @@ export function pageLogin({ onDone }) {
         ${field(t('login.phone'), '<input id="lPhone" inputmode="tel" autocomplete="username" placeholder="9xx xxx xxx" required>', t('login.hint'))}
         ${field(t('login.password'), '<input id="lPass" type="password" autocomplete="current-password" required>')}
         <button class="primary wide" type="submit">${esc(t('login.submit'))}</button>
+        <button class="ghost wide" type="button" id="forgot" style="margin-top:8px">${esc(t('pwd.forgot'))}</button>
+        <div id="forgotBox" hidden>
+          <p class="muted">${esc(t('pwd.forgotStaff'))}</p>
+          <p class="muted">${esc(t('pwd.forgotBot'))} <a id="forgotBot" target="_blank" rel="noopener" hidden>${esc(t('pwd.openBot'))}</a></p>
+        </div>
       </form>
 
       <form id="fReg" hidden autocomplete="on">
@@ -70,6 +75,14 @@ export function pageLogin({ onDone }) {
     e.preventDefault();
     submit('/api/auth/login', 'login', { phone: $('#lPhone').value.trim(), password: $('#lPass').value }, $('#fLogin'));
   };
+  $('#forgot').onclick = async () => {
+    const box = $('#forgotBox');
+    box.hidden = !box.hidden;
+    if (box.hidden) return;
+    const r = await apiGet('/api/auth/recover');
+    const a = /** @type {any} */ ($('#forgotBot'));
+    if (r.ok && r.data.bot) { a.href = `https://t.me/${r.data.bot}`; a.hidden = false; }
+  };
   $('#fReg').onsubmit = (e) => {
     e.preventDefault();
     submit('/api/auth/register', 'register', {
@@ -78,5 +91,35 @@ export function pageLogin({ onDone }) {
     }, $('#fReg'));
   };
 
+  return el;
+}
+
+/** Новый пароль по ссылке из бота (#reset=…). @param {{token: string, onDone: () => void}} p */
+export function pageReset({ token, onDone }) {
+  const el = document.createElement('div');
+  el.className = 'auth-wrap';
+  el.innerHTML = `
+    <div class="card auth-card">
+      <h2>${esc(t('pwd.resetTitle'))}</h2>
+      <p class="muted">${esc(t('pwd.resetHint'))}</p>
+      <form id="fReset">
+        ${field(t('pwd.new'), '<input id="nPass" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>', t('pwd.min'))}
+        <button class="primary wide" type="submit">${esc(t('pwd.save'))}</button>
+      </form>
+      <p class="err" id="err" hidden></p>
+    </div>`;
+  const $ = (s) => /** @type {HTMLInputElement} */ (el.querySelector(s));
+  $('#fReset').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = /** @type {HTMLButtonElement} */ (el.querySelector('button[type=submit]'));
+    $('#err').hidden = true;
+    btn.disabled = true;
+    const r = await apiPost('/api/auth/reset', { token, newPassword: $('#nPass').value });
+    btn.disabled = false;
+    if (!r.ok) { $('#err').textContent = r.error || t('common.error'); $('#err').hidden = false; return; }
+    clearSession();                 // на устройстве мог быть открыт другой вход
+    saveSession(r.data);
+    onDone();
+  };
   return el;
 }

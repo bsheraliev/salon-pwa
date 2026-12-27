@@ -6,7 +6,8 @@ import { validate, normPhone, ok, fail } from '../../../contracts/index.js';
 import { config } from '../config.js';
 import * as db from '../db.js';
 import * as repo from '../repo.js';
-import { hashPassword, verifyPassword, newToken, tokenHash, requireAuth, httpError } from '../auth.js';
+import * as tg from '../telegram.js';
+import { hashPassword, verifyPassword, newToken, tokenHash, checkResetToken, requireAuth, httpError } from '../auth.js';
 import { makeLimiter, clientIp } from '../ratelimit.js';
 
 export const authRouter = Router();
@@ -16,6 +17,7 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 // многих телефонов с одной машины — лимит выше, чтобы салон за общим Wi-Fi не страдал).
 const byPhone = makeLimiter({ max: config.loginMaxAttempts, blockMs: config.loginBlockMin * 60_000 });
 const byIp = makeLimiter({ max: config.loginMaxAttempts * 10, blockMs: config.loginBlockMin * 60_000 });
+const byUser = makeLimiter({ max: config.loginMaxAttempts, blockMs: config.loginBlockMin * 60_000 });
 // Регистрация открыта всем: считаем каждую, а не только неудачные.
 const byIpReg = makeLimiter({ max: config.registerMaxPerHour, windowMs: 3600_000, blockMs: 3600_000 });
 
@@ -76,6 +78,42 @@ authRouter.post('/login', wrap(async (req, res) => {
 
 authRouter.get('/me', requireAuth, wrap(async (req, res) => {
   res.json(ok({ user: req.user, salon: await repo.getSalon(req.user.salonId) }));
+}));
+
+/** Сменить свой пароль. Этот вход остаётся, остальные закрываются. */
+authRouter.post('/password', requireAuth, wrap(async (req, res) => {
+  check('passwordChange', req.body);
+  const wait = byUser.retryAfter(req.user.id);
+  if (wait) return tooMany(res, wait, 'попыток');
+  const found = await repo.findUserById(req.user.id);
+  // 400, а не 401: на 401 приложение считает сеанс закрытым и выходит.
+  if (!found || !verifyPassword(req.body.oldPassword, found.passwordHash)) {
+    byUser.fail(req.user.id);
+    throw httpError(400, 'текущий пароль не подошёл');
+  }
+  byUser.reset(req.user.id);
+  const done = await repo.setPassword(req.user.id, hashPassword(req.body.newPassword), { oldHash: found.passwordHash, keepTokenHash: req.tokenHash });
+  if (!done) throw httpError(409, 'пароль уже сменили — войдите снова');
+  res.json(ok({}));
+}));
+
+/** Куда идти, если пароль забыт: имя бота для экрана входа. */
+authRouter.get('/recover', (_req, res) => res.json(ok({ bot: tg.botUsername() })));
+
+/** Новый пароль по одноразовой ссылке из бота. Все прежние входы закрываются. */
+authRouter.post('/reset', wrap(async (req, res) => {
+  check('passwordReset', req.body);
+  const ip = clientIp(req);
+  const wait = byIp.retryAfter(ip);
+  if (wait) return tooMany(res, wait, 'попыток');
+  const found = await checkResetToken(req.body.token);
+  const done = found && await repo.setPassword(found.user.id, hashPassword(req.body.newPassword), { oldHash: found.passwordHash });
+  if (!done) {
+    byIp.fail(ip);
+    throw httpError(400, 'ссылка устарела или уже использована — получите новую в боте: /password');
+  }
+  byPhone.reset(found.user.phone);
+  res.json(ok(await issue(found.user)));
 }));
 
 authRouter.post('/logout', requireAuth, wrap(async (req, res) => {

@@ -7,6 +7,7 @@
 import * as repo from './repo.js';
 import * as tg from './telegram.js';
 import { config } from './config.js';
+import { newResetToken } from './auth.js';
 import { freeSlotsFor, addMin } from './booking.js';
 import { normPhone } from '../../contracts/index.js';
 import { todayIn, addDays, weekdayOf, utcToLocal } from './tz.js';
@@ -47,6 +48,11 @@ export const TEXTS = {
     recall: (service, months) => `Пора на повторный визит: <b>${service}</b>. С прошлого раза прошло ${months} мес.`,
     staffApp: 'Приложение для сотрудников: журнал, пациенты и записи. Вход — по телефону и паролю, которые выдал владелец.',
     staffAppBtn: 'Открыть журнал', staffNoUrl: 'У сервера не задан публичный адрес — откройте приложение в браузере.',
+    pwdAsk: 'Новый пароль для входа в журнал. Нажмите кнопку ниже и отправьте свой номер — тот, с которым вы входите.',
+    pwdNotOwn: 'Нужен ваш собственный номер — нажмите кнопку «Отправить мой номер».',
+    pwdNone: 'С этим номером входа в журнал нет. Если вы входите с другим номером, новый пароль задаст владелец салона: «Настройки» → «Пользователи».',
+    pwdLink: 'Нажмите кнопку и придумайте новый пароль. Ссылка работает 30 минут и один раз. Никому её не пересылайте.',
+    pwdBtn: 'Задать новый пароль', pwdPrivate: 'Напишите /password в личном чате со мной.',
     min: 'мин', som: 'сом.',
     wd: ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'],
   },
@@ -83,6 +89,11 @@ export const TEXTS = {
     recall: (service, months) => `Вақти ташрифи такрорӣ расид: <b>${service}</b>. Аз дафъаи гузашта ${months} моҳ гузашт.`,
     staffApp: 'Барнома барои кормандон: ҷадвал, мизоҷон ва қайдҳо. Воридшавӣ — бо телефон ва рамзе, ки соҳиб додааст.',
     staffAppBtn: 'Кушодани ҷадвал', staffNoUrl: 'Суроғаи умумии сервер муайян нашудааст — барномаро дар браузер кушоед.',
+    pwdAsk: 'Рамзи нав барои воридшавӣ ба ҷадвал. Тугмаи поёнро пахш карда, рақами худро фиристед — ҳамонеро, ки бо он ворид мешавед.',
+    pwdNotOwn: 'Рақами худи шумо лозим аст — тугмаи «Рақами маро фиристодан»-ро пахш кунед.',
+    pwdNone: 'Бо ин рақам воридшавӣ ба ҷадвал нест. Агар бо рақами дигар ворид шавед, рамзи навро соҳиби салон медиҳад: «Танзимот» → «Корбарон».',
+    pwdLink: 'Тугмаро пахш карда, рамзи нав созед. Пайванд 30 дақиқа ва як бор кор мекунад. Онро ба касе нафиристед.',
+    pwdBtn: 'Рамзи нав гузоштан', pwdPrivate: 'Ба ман дар чати шахсӣ /password нависед.',
     min: 'дақ.', som: 'сомонӣ',
     wd: ['яш', 'дш', 'сш', 'чш', 'пш', 'ҷм', 'шб'],
   },
@@ -174,6 +185,17 @@ async function onMessage(msg, now) {
     return tg.sendMessage(chatId, url ? `${L.policy}: ${url}` : L.policyNoUrl);
   }
 
+  // Забытый пароль сотрудника или владельца. Салон для этого не нужен: ищем по подтверждённому номеру.
+  if (/^\/password\b/.test(text)) {
+    if (chatId !== userId) return tg.sendMessage(chatId, L.pwdPrivate);
+    if (!config.publicUrl) return tg.sendMessage(chatId, L.staffNoUrl);
+    if (session) await repo.setBotSession(chatId, { ...session, state: 'password', data: {} });
+    return tg.sendMessage(chatId, L.pwdAsk, shareKeyboard(L));
+  }
+  if (msg.contact && chatId === userId && (!session || session.state === 'password')) {
+    return sendResetLink(chatId, userId, msg.contact, session, L);
+  }
+
   if (!session || !salon) return tg.sendMessage(chatId, L.needLink);
   const s = session;
 
@@ -181,9 +203,7 @@ async function onMessage(msg, now) {
     if (text.length < 2) return tg.sendMessage(chatId, L.askName);
     s.data.name = text.slice(0, 120);
     await repo.setBotSession(chatId, { ...s, state: 'phone' });
-    return tg.sendMessage(chatId, L.askPhone, {
-      reply_markup: { keyboard: [[{ text: L.sharePhone, request_contact: true }]], one_time_keyboard: true, resize_keyboard: true },
-    });
+    return tg.sendMessage(chatId, L.askPhone, shareKeyboard(L));
   }
   if (s.state === 'phone') {
     const phone = normPhone(msg.contact?.phone_number || text);
@@ -196,6 +216,21 @@ async function onMessage(msg, now) {
     return showConfirm(chatId, salon, s);
   }
   return menu(chatId, salon);
+}
+
+const shareKeyboard = (L) => ({
+  reply_markup: { keyboard: [[{ text: L.sharePhone, request_contact: true }]], one_time_keyboard: true, resize_keyboard: true },
+});
+
+/** Ссылка сброса — только на номер самого отправителя: чужой контакт можно переслать. */
+async function sendResetLink(chatId, userId, contact, session, L) {
+  if (String(contact.user_id || '') !== userId) return tg.sendMessage(chatId, L.pwdNotOwn, shareKeyboard(L));
+  if (session) await repo.setBotSession(chatId, { ...session, state: 'menu', data: {} });
+  await tg.sendMessage(chatId, '✓', { reply_markup: { remove_keyboard: true } });
+  const found = await repo.findUserByPhone(normPhone(contact.phone_number));
+  if (!found || !found.user.active || !config.publicUrl) return tg.sendMessage(chatId, L.pwdNone);
+  const url = `${config.publicUrl.replace(/\/$/, '')}/#reset=${newResetToken(found)}`;
+  return tg.sendMessage(chatId, L.pwdLink, inline([[{ text: L.pwdBtn, url }]]));
 }
 
 // ───────── Кнопки

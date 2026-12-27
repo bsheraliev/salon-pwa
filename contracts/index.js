@@ -47,6 +47,17 @@ export const SCHEMAS = {
     phone:    { type: 'string', required: true, max: 32 },
     password: { type: 'string', required: true, max: 128 },
   },
+  passwordChange: {
+    oldPassword: { type: 'string', required: true, max: 128 },
+    newPassword: { type: 'string', required: true, min: 6, max: 128 },
+  },
+  passwordReset: {
+    token:       { type: 'string', required: true, max: 256 },
+    newPassword: { type: 'string', required: true, min: 6, max: 128 },
+  },
+  passwordSet: {
+    newPassword: { type: 'string', required: true, min: 6, max: 128 },
+  },
   salonPatch: {
     name:        { type: 'string', required: false, max: 120 },
     phone:       { type: 'string', required: false, max: 32 },
