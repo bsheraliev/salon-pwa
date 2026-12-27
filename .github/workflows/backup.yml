@@ -1,58 +1,68 @@
 name: Резервная копия базы
 
-# Ежедневный pg_dump боевой базы (Neon) в артефакт этого репозитория, хранится 30 дней.
-# Нужен секрет репозитория DATABASE_URL (Settings → Secrets and variables → Actions).
-# Без секрета задача проходит зелёной и ничего не делает. Как восстановить — docs/RUNBOOK.md §7.
+# Каждую ночь: копия → шифрование → восстановление в чистую базу → сверка строк (scripts/db-backup.sh).
+# Архив хранится 30 дней во вкладке запуска, раздел Artifacts.
+# Секреты (Settings → Secrets and variables → Actions): DATABASE_URL — строка базы Neon, вариант direct, без pooler;
+# BACKUP_PASSPHRASE — пароль архива, не короче 16 знаков, хранить в менеджере паролей.
+# Нет секрета — запуск КРАСНЫЙ: зелёный без копии скрывал, что копий нет.
 
 on:
   schedule:
-    - cron: '30 21 * * *'        # 02:30 по Душанбе, когда салоны закрыты
-  workflow_dispatch:             # кнопка «Run workflow» — копия прямо сейчас
-  pull_request:
-    paths: ['.github/workflows/backup.yml']   # правка самой задачи проверяется на PR
+    - cron: '30 21 * * *'
+  workflow_dispatch:
+  pull_request:            # самопроверка на временной базе, без секретов
+    paths: ['.github/workflows/backup.yml', 'scripts/db-backup.sh']
 
 permissions:
   contents: read
 
 jobs:
-  dump:
+  backup:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
     steps:
-      - name: Секрет задан?
-        id: check
-        run: |
-          if [ -z "$DATABASE_URL" ]; then
-            echo "Секрет DATABASE_URL не задан — копия пропущена (docs/RUNBOOK.md §7)."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      # pg_dump из образа postgres:18: снимает копии с сервера своей версии и всех более старых (Neon создаёт базы 17 или 18).
-      - name: Снять копию
-        if: steps.check.outputs.ready == 'true'
-        run: |
-          STAMP=$(date -u +%Y-%m-%d)
-          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
-          docker run --rm -e DATABASE_URL postgres:18-alpine \
-            sh -c 'pg_dump "$DATABASE_URL" --no-owner --no-privileges --format=custom' > "salon-$STAMP.dump"
-          test -s "salon-$STAMP.dump"
-
-      - name: Проверить, что копия читается
-        if: steps.check.outputs.ready == 'true'
-        run: |
-          TABLES=$(docker run --rm -v "$PWD:/w" postgres:18-alpine pg_restore --list "/w/salon-$STAMP.dump" | grep -c "TABLE DATA")
-          echo "Таблиц с данными в копии: $TABLES"
-          test "$TABLES" -ge 5
-
-      - name: Сохранить артефакт
-        if: steps.check.outputs.ready == 'true'
-        uses: actions/upload-artifact@v4
+      - uses: actions/checkout@v4
+      - name: Копия и проверка восстановления
+        env:
+          DB_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          NAME: salon
+        run: bash scripts/db-backup.sh
+      - uses: actions/upload-artifact@v4
         with:
-          name: salon-db-${{ env.STAMP }}
-          path: salon-${{ env.STAMP }}.dump
+          name: salon-db-${{ github.run_id }}
+          path: backup/*.dump.gpg
           retention-days: 30
+          compression-level: 0
           if-no-files-found: error
+
+  selftest:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Временная база с данными
+        run: |
+          docker run -d --name src -e POSTGRES_PASSWORD=src postgres:18-alpine >/dev/null
+          for _ in $(seq 1 60); do docker exec src pg_isready -h 127.0.0.1 -U postgres -q && break; sleep 1; done
+          docker exec -i src psql -U postgres -v ON_ERROR_STOP=1 -q <<'SQL'
+          CREATE TABLE a (id serial PRIMARY KEY, t text); INSERT INTO a (t) SELECT 'имя ' || g FROM generate_series(1, 25) g;
+          CREATE TABLE b (id int REFERENCES a(id)); INSERT INTO b VALUES (1), (2);
+          CREATE TABLE "C" (id int); CREATE TABLE d (x bytea); CREATE TABLE e (j jsonb);
+          SQL
+          ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' src)
+          echo "SRC=postgresql://postgres:src@${ip}:5432/postgres" >> "$GITHUB_ENV"
+      - name: Без секретов — красный и понятный отказ
+        run: |
+          if DB_URL= BACKUP_PASSPHRASE= bash scripts/db-backup.sh; then echo "не упал без строки базы"; exit 1; fi
+          if DB_URL="$SRC" BACKUP_PASSPHRASE= bash scripts/db-backup.sh; then echo "не упал без пароля"; exit 1; fi
+          if DB_URL="$SRC" BACKUP_PASSPHRASE=1234567890123456 MIN_TABLES=9 bash scripts/db-backup.sh; then echo "принял не ту базу"; exit 1; fi
+          [ -z "$(ls -A backup 2>/dev/null)" ] || { echo "остался файл после отказа"; exit 1; }
+      - name: Копия, шифрование, восстановление
+        run: |
+          DB_URL="$SRC" BACKUP_PASSPHRASE=samoproverka-1234567 NAME=salon bash scripts/db-backup.sh
+          ls -l backup; [ "$(ls backup | wc -l)" = 1 ]
+          file backup/*.gpg | grep -qiE 'pgp|gpg'
+          ! strings backup/*.gpg | grep -q PGDMP
