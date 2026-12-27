@@ -17,7 +17,7 @@ npm run dev
 проходит, в консоли браузера пусто.
 
 ## 1. Репозиторий
-Создан: https://github.com/bsheraliev/salon-pwa (приватный). Ветка `main` — боевая, работа в
+Создан: https://github.com/bsheraliev/salon-pwa (публичный). Ветка `main` — боевая, работа в
 `claude/<тема>` через PR. CI (`.github/workflows/ci.yml`) гоняет синтаксис, тесты и проверку версии.
 
 ## 2. База данных (Neon) — владелец
