@@ -79,7 +79,7 @@ export function pageSettings() {
     <div class="card">
       <h3>${esc(t('settings.account'))}</h3>
       <p><b>${esc(user.name || '')}</b> · ${esc(t('role.' + user.role))} · ${esc(user.phone || '')}</p>
-      <div class="row"><button class="ghost danger" id="logout">${esc(t('settings.logout'))}</button></div>
+      <div class="row"><button class="ghost" id="changePass">${esc(t('pwd.change'))}</button><button class="ghost danger" id="logout">${esc(t('settings.logout'))}</button></div>
       <p class="muted">${esc(t('settings.version'))}: ${esc(String(/** @type {any} */ (self).APP_VERSION || ''))} · <a href="policy.html" target="_blank" rel="noopener">${esc(t('settings.policy'))}</a></p>
     </div>`;
 
@@ -207,13 +207,17 @@ export function pageSettings() {
     ul.innerHTML = '';
     for (const x of u.data) {
       const li = document.createElement('li');
+      li.style.flexWrap = 'wrap';                      // на телефоне кнопки уходят под имя
       if (!x.active) li.classList.add('done');
       li.innerHTML = `
-        <span class="grow">
+        <span class="grow" style="flex-basis:180px">
           <span class="title">${esc(x.name)} <small class="muted">· ${esc(t('role.' + x.role))}${x.staffId ? ` · ${esc(staffName(x.staffId))}` : ''}${x.active ? '' : ` · ${esc(t('settings.disabled'))}`}</small></span>
           <span class="muted">${esc(x.phone)}</span>
         </span>
-        ${isOwner && x.id !== user.id ? `<label class="check"><input type="checkbox" ${x.active ? 'checked' : ''}> ${esc(t('common.active'))}</label>` : ''}`;
+        ${isOwner && x.id !== user.id ? `<label class="check"><input type="checkbox" ${x.active ? 'checked' : ''}> ${esc(t('common.active'))}</label>` : ''}
+        ${isOwner && x.role !== 'owner' ? `<button class="ghost" data-pass>${esc(t('pwd.set'))}</button>` : ''}`;
+      const pass = /** @type {HTMLButtonElement|null} */ (li.querySelector('[data-pass]'));
+      if (pass) pass.onclick = () => openSetPassword(x);
       const cb = li.querySelector('input[type=checkbox]');
       if (cb) /** @type {HTMLInputElement} */ (cb).onchange = async () => {
         const r = await apiPatch(`/api/users/${x.id}`, { active: /** @type {HTMLInputElement} */ (cb).checked });
@@ -233,6 +237,7 @@ export function pageSettings() {
   };
   $('#apiBase').onchange = () => store.set('apiBase', $('#apiBase').value.trim().replace(/\/$/, ''));
 
+  $('#changePass').onclick = openChangePassword;
   $('#logout').onclick = async () => {
     await apiPost('/api/auth/logout', {});
     clearSession();
@@ -241,6 +246,41 @@ export function pageSettings() {
 
   return el;
 }
+
+/** Окно с полями паролей. send(значения) возвращает ответ сервера. */
+function passwordModal({ title, hint, withOld, done, send }) {
+  const body = document.createElement('div');
+  body.innerHTML = `
+    ${hint ? `<p class="muted">${esc(hint)}</p>` : ''}
+    ${withOld ? field(t('pwd.old'), '<input id="old" type="password" maxlength="128" autocomplete="current-password">') : ''}
+    ${field(t('pwd.new'), '<input id="new" type="password" minlength="6" maxlength="128" autocomplete="new-password">', t('pwd.min'))}
+    <p class="err" id="err" hidden></p>`;
+  const $ = (s) => /** @type {HTMLInputElement} */ (body.querySelector(s));
+  modal({
+    title, body,
+    actions: [
+      { label: t('common.cancel') },
+      { label: t('common.save'), cls: 'primary', onClick: async ({ close, button }) => {
+        button.disabled = true;
+        const r = await send({ oldPassword: withOld ? $('#old').value : undefined, newPassword: $('#new').value });
+        button.disabled = false;
+        if (!r.ok) { $('#err').textContent = r.error || ''; $('#err').hidden = false; return; }
+        close();
+        toast(done, 'ok');
+      } },
+    ],
+  });
+}
+
+const openChangePassword = () => passwordModal({
+  title: t('pwd.change'), hint: '', withOld: true, done: t('pwd.changed'),
+  send: (v) => apiPost('/api/auth/password', v),
+});
+
+const openSetPassword = (u) => passwordModal({
+  title: t('pwd.setFor', { name: u.name }), hint: t('pwd.setHint'), withOld: false, done: t('pwd.setDone'),
+  send: (v) => apiPost(`/api/users/${u.id}/password`, v),
+});
 
 function openNewUser(staff, onSaved) {
   const body = document.createElement('div');

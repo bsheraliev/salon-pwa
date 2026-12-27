@@ -6,7 +6,7 @@ import { store } from './store.js';
 import { t, setLang, getLang, setKind } from './i18n.js';
 import { apiGet, currentUser, currentSalon, clearSession, outbox, replayOutbox } from './api.js';
 import { toast } from './ui.js';
-import { pageLogin } from './pages/login.js';
+import { pageLogin, pageReset } from './pages/login.js';
 import { pageJournal } from './pages/journal.js';
 import { pageClients } from './pages/clients.js';
 import { pageStaff } from './pages/staff.js';
@@ -161,6 +161,19 @@ function showLogin() {
   page.appendChild(pageLogin({ onDone: () => { document.body.classList.remove('auth'); boot(); } }));
 }
 
+/** Ссылка из бота «задать новый пароль». Ключ сразу убираем из адреса и истории браузера. */
+function showReset() {
+  const m = /^#reset=(.+)$/.exec(location.hash);
+  if (!m) return false;
+  history.replaceState(null, '', location.pathname);
+  document.body.classList.add('auth');
+  $('#sidebar').innerHTML = '';
+  const page = $('#page');
+  page.innerHTML = '';
+  page.appendChild(pageReset({ token: m[1], onDone: () => { document.body.classList.remove('auth'); boot(); } }));
+  return true;
+}
+
 function boot() {
   refreshShell();
   go(location.hash.slice(1) || 'journal');
@@ -177,11 +190,12 @@ async function start() {
   });
   $('#burger').onclick = () => $('#sidebar').classList.contains('open') ? closeMenu() : openMenu();
   $('#scrim').onclick = closeMenu;
-  addEventListener('hashchange', () => render(location.hash.slice(1) || 'journal'));
+  addEventListener('hashchange', () => showReset() || render(location.hash.slice(1) || 'journal'));
   addEventListener('offline', paintNet);
   addEventListener('auth:lost', showLogin);
   paintNet();
 
+  if (showReset()) return;
   if (!store.get('token')) return showLogin();
 
   // Освежаем сеанс: токен мог истечь, настройки салона — измениться с другого устройства.

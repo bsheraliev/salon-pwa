@@ -124,6 +124,25 @@ export async function updateUser(salonId, id, patch) {
   return n;
 }
 
+/** Для ссылки сброса: пользователь по id вместе с хэшем пароля. */
+export async function findUserById(id) {
+  const r = await db.get('SELECT * FROM users WHERE id = ?', [id]);
+  return r ? { user: toUser(r), passwordHash: r.password_hash } : null;
+}
+
+/**
+ * Новый пароль и закрытие сеансов — одной транзакцией. oldHash — пароль, который проверяли: если его
+ * успели сменить, вернётся false (так ссылка сброса срабатывает один раз даже при двух нажатиях сразу).
+ */
+export const setPassword = (userId, passwordHash, { oldHash = '', keepTokenHash = '' } = {}) => db.tx(async (t) => {
+  const r = oldHash
+    ? await t.run('UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?', [passwordHash, userId, oldHash])
+    : await t.run('UPDATE users SET password_hash = ? WHERE id = ?', [passwordHash, userId]);
+  if (!r.changes) return false;
+  await t.run('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', [userId, keepTokenHash]);
+  return true;
+});
+
 export async function createSession(userId, tokenHash, days) {
   const expiresAt = new Date(Date.now() + days * 86400000).toISOString();
   await db.run('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)',

@@ -5,6 +5,7 @@
 
 import crypto from 'node:crypto';
 import { fail } from '../../contracts/index.js';
+import { config } from './config.js';
 import * as repo from './repo.js';
 
 export function hashPassword(password) {
@@ -23,6 +24,29 @@ export function verifyPassword(password, stored) {
 
 export const newToken = () => crypto.randomBytes(32).toString('base64url');
 export const tokenHash = (token) => crypto.createHash('sha256').update(token).digest('hex');
+
+/* Ссылка сброса пароля. В базе не хранится: подпись считается от секрета сервера, срока и текущего хэша
+   пароля. Пароль сменили — подпись не сходится, поэтому ссылка одноразовая. */
+const RESET_MS = 30 * 60_000;
+const resetSign = (userId, exp, passwordHash) =>
+  crypto.createHmac('sha256', config.botToken).update(`reset|${userId}|${exp}|${passwordHash}`).digest('base64url');
+
+/** @param {{user:{id:string}, passwordHash:string}} found */
+export function newResetToken(found, now = Date.now()) {
+  const exp = now + RESET_MS;
+  return `${found.user.id}.${exp}.${resetSign(found.user.id, exp, found.passwordHash)}`;
+}
+
+/** Пользователь, которому принадлежит действующая ссылка, или null. */
+export async function checkResetToken(token, now = Date.now()) {
+  const [id, exp, sign] = String(token || '').split('.');
+  if (!config.botToken || !id || !sign || !(Number(exp) > now)) return null;
+  const found = await repo.findUserById(id);
+  if (!found || !found.user.active) return null;
+  const want = Buffer.from(resetSign(id, exp, found.passwordHash));
+  const got = Buffer.from(sign);
+  return got.length === want.length && crypto.timingSafeEqual(got, want) ? found : null;
+}
 
 /** Ошибка с HTTP-статусом — обработчик в server.js превращает её в ответ. */
 export const httpError = (status, message) => Object.assign(new Error(message), { status });

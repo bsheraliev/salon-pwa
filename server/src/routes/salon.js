@@ -77,6 +77,16 @@ salonRouter.post('/users', requireRole('owner'), wrap(async (req, res) => {
   res.status(201).json(ok(user));
 }));
 
+/** Владелец задаёт новый пароль сотруднику; все входы сотрудника закрываются. Свой — через /auth/password. */
+salonRouter.post('/users/:id/password', requireRole('owner'), wrap(async (req, res) => {
+  check('passwordSet', req.body);
+  const u = await repo.getUser(req.user.salonId, req.params.id);
+  if (!u) throw httpError(404, 'пользователь не найден');
+  if (u.role === 'owner') throw httpError(400, 'владелец меняет пароль сам');
+  await repo.setPassword(u.id, hashPassword(req.body.newPassword));
+  res.json(ok({}));
+}));
+
 salonRouter.patch('/users/:id', requireRole('owner'), wrap(async (req, res) => {
   check('userPatch', req.body);
   const { active, role, name } = req.body;
