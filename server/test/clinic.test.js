@@ -85,9 +85,17 @@ describe('снимки и фото пациента', () => {
     client = (await api('POST', '/api/clients', { name: 'Пациент Файлов' }, s.token)).body.data;
   });
 
+  it('без согласия в карточке снимок не принимается', async () => {
+    expect((await api('POST', `/api/clients/${client.id}/files`, { kind: 'xray', mime: 'image/png', data: PNG }, s.token)).status).toBe(400);
+    expect((await api('GET', `/api/clients/${client.id}/files`, undefined, s.token)).body.data).toHaveLength(0);
+  });
+
   it('загружается, виден в списке без данных, отдаётся целиком', async () => {
-    const up = await api('POST', `/api/clients/${client.id}/files`, { kind: 'xray', mime: 'image/png', data: PNG, note: 'зуб 36' }, s.token);
+    const up = await api('POST', `/api/clients/${client.id}/files`, { kind: 'xray', mime: 'image/png', data: PNG, note: 'зуб 36', consent: true }, s.token);
     expect(up.status).toBe(201);
+    const card = (await api('GET', `/api/clients/${client.id}`, undefined, s.token)).body.data;
+    expect(card.consentAt).toBeTruthy();
+    expect(card.consentSrc).toBe('salon');
     const list = (await api('GET', `/api/clients/${client.id}/files`, undefined, s.token)).body.data;
     expect(list).toHaveLength(1);
     expect(list[0].data).toBeUndefined();

@@ -141,6 +141,7 @@ const RU = {
   'files.kind': 'Что это', 'files.note': 'Подпись', 'files.pick': 'Выберите файл', 'files.uploading': 'Загружаю…',
   'files.added': 'Снимок добавлен', 'files.deleted': 'Снимок удалён', 'files.deleteConfirm': 'Удалить снимок? Вернуть будет нельзя.',
   'files.bad': 'Это не картинка (нужен JPEG, PNG или WebP)',
+  'files.consent': 'Клиент согласен, что его данные и снимки хранятся в сервисе. За ребёнка — родитель.', 'files.needConsent': 'Без согласия снимок хранить нельзя',
   'settings.staffTg': 'Сотрудникам — в Telegram: команда /staff в боте открывает этот журнал прямо в Telegram. Вход — по телефону и паролю.',
 
   'kind.label': 'Тип заведения', 'kind.salon': 'Салон красоты', 'kind.clinic': 'Клиника',
@@ -286,6 +287,7 @@ const TG = {
   'files.kind': 'Ин чист', 'files.note': 'Имзо', 'files.pick': 'Файлро интихоб кунед', 'files.uploading': 'Бор мекунам…',
   'files.added': 'Акс илова шуд', 'files.deleted': 'Акс нест карда шуд', 'files.deleteConfirm': 'Аксро нест кунем? Баргардонидан ғайриимкон аст.',
   'files.bad': 'Ин сурат нест (JPEG, PNG ё WebP лозим)',
+  'files.consent': 'Мизоҷ розӣ аст, ки маълумот ва аксҳояш дар хидмат нигоҳ дошта шаванд. Барои кӯдак — волидайн.', 'files.needConsent': 'Бе розигӣ аксро нигоҳ доштан мумкин нест',
   'settings.staffTg': 'Ба кормандон — дар Telegram: фармони /staff дар бот ин ҷадвалро дар худи Telegram мекушояд. Воридшавӣ — бо телефон ва рамз.',
 
   'kind.label': 'Навъи муассиса', 'kind.salon': 'Салони зебоӣ', 'kind.clinic': 'Клиника',

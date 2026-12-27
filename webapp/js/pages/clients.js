@@ -91,7 +91,7 @@ async function openCard(id, onChange) {
   const $ = (s) => /** @type {HTMLInputElement} */ (body.querySelector(s));
   const filesBox = /** @type {HTMLElement} */ (body.querySelector('#files'));
   loadFiles(c.id, filesBox);
-  /** @type {HTMLElement} */ (body.querySelector('#addFile')).onclick = () => openAddFile(c.id, () => loadFiles(c.id, filesBox));
+  /** @type {HTMLElement} */ (body.querySelector('#addFile')).onclick = () => openAddFile(c, () => loadFiles(c.id, filesBox));
 
   modal({
     title: t('clients.edit'), body, wide: true,
@@ -185,7 +185,7 @@ async function loadFiles(clientId, box) {
 /** Просмотр снимка во весь экран; владелец и администратор могут удалить. */
 function openFile(f, src, onChange) {
   const body = document.createElement('div');
-  body.innerHTML = `<img class="full" src="${src}" alt=""><p class="muted">${esc(t('files.kind.' + f.kind))} · ${esc(new Date(f.createdAt).toLocaleString('ru-RU'))}${f.note ? ` · ${esc(f.note)}` : ''}</p>`;
+  body.innerHTML = `<img class="full" src="${src}" alt="${esc(t('files.kind.' + f.kind))}"><p class="muted">${esc(t('files.kind.' + f.kind))} · ${esc(new Date(f.createdAt).toLocaleString('ru-RU'))}${f.note ? ` · ${esc(f.note)}` : ''}</p>`;
   const canDelete = ['owner', 'admin'].includes(currentUser()?.role);
   modal({
     title: t('files.title'), body, wide: true,
@@ -228,12 +228,13 @@ const toBase64 = (blob) => new Promise((res, rej) => {
   r.readAsDataURL(blob);
 });
 
-function openAddFile(clientId, onSaved) {
+function openAddFile(client, onSaved) {
   const body = document.createElement('div');
   body.innerHTML = `
     ${field(t('files.pick'), '<input id="file" type="file" accept="image/jpeg,image/png,image/webp">')}
     ${field(t('files.kind'), `<select id="kind">${FILE_KINDS.map((k) => `<option value="${k}">${esc(t('files.kind.' + k))}</option>`).join('')}</select>`)}
     ${field(t('files.note'), '<input id="note" maxlength="200">')}
+    ${client.consentAt ? '' : `<label class="check"><input type="checkbox" id="agree"> ${esc(t('files.consent'))}</label>`}
     <p class="err" id="err" hidden></p>`;
   const $ = (s) => /** @type {HTMLInputElement} */ (body.querySelector(s));
   const err = (m) => { $('#err').textContent = m; $('#err').hidden = false; };
@@ -244,12 +245,14 @@ function openAddFile(clientId, onSaved) {
       { label: t('common.save'), cls: 'primary', onClick: async ({ close, button }) => {
         const file = $('#file').files?.[0];
         if (!file) return err(t('files.pick'));
+        if (!client.consentAt && !$('#agree').checked) return err(t('files.needConsent'));
         button.disabled = true;
         button.textContent = t('files.uploading');
         try {
           const img = await shrink(file);
-          const r = await apiPost(`/api/clients/${clientId}/files`, { kind: $('#kind').value, note: $('#note').value.trim(), ...img });
+          const r = await apiPost(`/api/clients/${client.id}/files`, { kind: $('#kind').value, note: $('#note').value.trim(), consent: client.consentAt ? undefined : true, ...img });
           if (!r.ok) throw new Error(r.error || '');
+          client.consentAt ||= new Date().toISOString();
           close();
           toast(t('files.added'), 'ok');
           onSaved();

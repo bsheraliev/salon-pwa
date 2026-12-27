@@ -27,7 +27,7 @@ const md = (daysAhead) => { const d = new Date(Date.now() + daysAhead * DAY + 5 
 /** Клиент с Telegram (или без) и визитом в прошлом. */
 async function mkClient(name, { tg = true, lastVisitDaysAgo = null, upcoming = false, birthday = '', marketingOk = true } = {}) {
   const c = await repo.createClient(salon.id, { name, phone: '', tgUserId: tg ? `u-${name}` : '', tgChatId: tg ? `c-${name}` : '' });
-  if (birthday || !marketingOk) await repo.updateClient(salon.id, c.id, { birthday, marketingOk });
+  if (birthday || marketingOk) await repo.updateClient(salon.id, c.id, { birthday, marketingOk });
   if (lastVisitDaysAgo !== null) {
     const r = await api('POST', '/api/appointments', { staffId: staff.id, serviceId: service.id, startsAt: ago(lastVisitDaysAgo), clientId: c.id }, t);
     expect(r.status).toBe(201);

@@ -102,6 +102,7 @@ export const SCHEMAS = {
     mime: { type: 'string', required: true,  oneOf: FILE_MIMES },
     data: { type: 'string', required: true,  max: Math.ceil(FILE_MAX_BYTES / 3) * 4 + 4 },
     note: { type: 'string', required: false, max: 200 },
+    consent: { type: 'boolean', required: false },             // сотрудник отметил согласие, если его не было
   },
   /** Недельный график: массив дней { weekday, startMin, endMin }; дня нет в массиве — выходной. */
   schedule: {
