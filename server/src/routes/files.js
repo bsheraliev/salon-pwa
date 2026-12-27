@@ -31,6 +31,8 @@ filesRouter.post('/clients/:id/files', wrap(async (req, res) => {
   if (problems.length) throw httpError(400, problems.join('; '));
   const client = await repo.getClient(req.user.salonId, req.params.id);
   if (!client) throw httpError(404, 'клиент не найден');
+  // Снимок — сведения о здоровье: без согласия в карточке не храним. consent — отметка сотрудника.
+  if (!client.consentAt && req.body.consent !== true) throw httpError(400, 'сначала отметьте согласие на хранение данных');
   const data = String(req.body.data).replace(/\s/g, '');
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(data)) throw httpError(400, 'data: нужен base64');
   const buf = Buffer.from(data, 'base64');
@@ -40,6 +42,7 @@ filesRouter.post('/clients/:id/files', wrap(async (req, res) => {
     kind: req.body.kind, note: String(req.body.note || '').trim(), mime: req.body.mime, size: buf.length, data,
     createdBy: req.user.id,
   });
+  if (req.body.consent === true) await repo.setClientConsent(client.id, 'salon');
   res.status(201).json(ok(f));
 }));
 

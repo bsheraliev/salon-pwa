@@ -61,6 +61,15 @@ describe('удаление данных клиента', () => {
     expect(past.clientPhone).toBe('');
   });
 
+  it('незаконченный диалог бота с именем и телефоном тоже стирается', async () => {
+    const repo = await import('../src/repo.js');
+    const salonId = (await api('GET', '/api/salon', undefined, t)).body.data.id;
+    const c = await repo.createClient(salonId, { name: 'Из бота', phone: '+992930707070', tgUserId: '4242', tgChatId: '4242' });
+    await repo.setBotSession('4242', { salonId, tgUserId: '4242', state: 'confirm', data: { name: 'Из бота', phone: '+992930707070' } });
+    expect((await api('DELETE', `/api/clients/${c.id}`, undefined, t)).status).toBe(200);
+    expect(await repo.getBotSession('4242')).toBeFalsy();
+  });
+
   it('удалённого нет в поиске и в копии салона нет его имени и телефона', async () => {
     expect((await api('GET', '/api/clients?q=мадина', undefined, t)).body.data).toEqual([]);
     expect((await api('GET', '/api/clients?q=040', undefined, t)).body.data).toEqual([]);
@@ -88,6 +97,7 @@ describe('удаление данных клиента', () => {
 describe('политика', () => {
   it('страница политики называет место хранения, права и способ удаления', async () => {
     const html = await (await fetch(base + '/policy.html')).text();
-    for (const s of ['Германи', 'согласи', 'удалить', '/stop', 'трансграничн']) expect(html).toContain(s);
+    for (const s of ['Германи', 'согласи', 'удалить', '/stop', 'трансграничн', 'снимки', 'здоровье', 'Render', 'Neon', 'GitHub', 'родитель']) expect(html).toContain(s);
+    expect(html).not.toContain('Данные о здоровье, документах и платёжных картах сервис не собирает');
   });
 });

@@ -131,6 +131,17 @@ describe('сценарий записи', () => {
     const c = (await api('GET', `/api/clients/${a.clientId}`, undefined, t)).body.data;
     expect(c.consentSrc).toBe('bot');
     expect(c.consentAt).toBeTruthy();
+    expect(c.marketingOk).toBe(false);                    // новости — отдельное согласие
+  });
+
+  it('новости включаются только кнопкой, после этого кнопки нет', async () => {
+    expect(buttons().some((b) => b.callback_data === 'news')).toBe(true);
+    await press('news');
+    expect(last().body.text).toContain('/stop');
+    const c = await repo.findClientByTg(salon.id, String(CHAT));
+    expect(c.marketingOk).toBe(true);
+    const { afterBooking, TEXTS } = await import('../src/bot.js');
+    expect(afterBooking(TEXTS.ru, c, [])).toHaveLength(1);
   });
 
   it('занятое время не предлагается, а попытка взять его — «только что заняли»', async () => {

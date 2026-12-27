@@ -11,7 +11,7 @@ import * as tg from '../telegram.js';
 import { verifyInitData } from '../tma.js';
 import { httpError } from '../auth.js';
 import { freeSlotsFor, addMin } from '../booking.js';
-import { summary, texts } from '../bot.js';
+import { summary, texts, afterBooking } from '../bot.js';
 import { isValidDay, todayIn, addDays, weekdayOf, utcToLocal } from '../tz.js';
 
 export const clientRouter = Router();
@@ -119,7 +119,7 @@ clientRouter.post('/:slug/appointments', wrap(async (req, res) => {
   // Подтверждение в чат с ботом: у клиента остаётся запись о визите, оттуда же её можно отменить.
   const L = texts(salon);
   await tg.sendMessage(userId, `${L.booked}\n\n${summary(a, salon)}${a.isBonus ? `\n${L.bonusThis}` : ''}`,
-    tg.inline([[tg.btn(L.my, 'my')]]));
+    tg.inline(afterBooking(L, client, [tg.btn(L.my, 'my')])));
   res.status(201).json(ok(publicAppt(a, salon)));
 }));
 

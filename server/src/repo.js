@@ -348,9 +348,11 @@ export const setClientConsent = (clientId, src) =>
  */
 export async function eraseClient(salonId, id) {
   return db.tx(async (t) => {
-    const r = await t.get('SELECT id FROM clients WHERE id = ? AND salon_id = ?', [id, salonId]);
+    const r = await t.get('SELECT id, tg_user_id FROM clients WHERE id = ? AND salon_id = ?', [id, salonId]);
     if (!r) return false;
     const ts = now();
+    // В незаконченном диалоге бота тоже лежат имя и телефон.
+    if (r.tg_user_id) await t.run('DELETE FROM bot_sessions WHERE tg_user_id = ? AND salon_id = ?', [r.tg_user_id, salonId]);
     await t.run(`UPDATE appointments SET status = 'cancelled', note = '', updated_at = ?
                  WHERE client_id = ? AND status = 'booked' AND starts_at > ?`, [ts, id, ts]);
     await t.run(`UPDATE appointments SET note = '' WHERE client_id = ?`, [id]);
@@ -394,8 +396,9 @@ export async function searchClients(salonId, q = '', limit = 50) {
 
 export async function createClient(salonId, { name, phone = '', note = '', tgUserId = '', tgChatId = '' }, t = db) {
   const c = { id: makeId('cl'), salonId, name, phone, note, tgUserId: String(tgUserId), tgChatId: String(tgChatId), createdAt: now() };
-  await t.run(`INSERT INTO clients (id, salon_id, name, phone, note, search, tg_user_id, tg_chat_id, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  // Новости — отдельное согласие: пока клиент (или салон с его слов) не включил, рассылки не идут.
+  await t.run(`INSERT INTO clients (id, salon_id, name, phone, note, search, tg_user_id, tg_chat_id, created_at, marketing_ok)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
     [c.id, salonId, name, phone, note, searchKey(name, phone), c.tgUserId, c.tgChatId, c.createdAt]);
   return c;
 }
