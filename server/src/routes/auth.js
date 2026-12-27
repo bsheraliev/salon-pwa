@@ -7,7 +7,7 @@ import { config } from '../config.js';
 import * as db from '../db.js';
 import * as repo from '../repo.js';
 import { hashPassword, verifyPassword, newToken, tokenHash, requireAuth, httpError } from '../auth.js';
-import { makeLimiter } from '../ratelimit.js';
+import { makeLimiter, clientIp } from '../ratelimit.js';
 
 export const authRouter = Router();
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -16,12 +16,13 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 // многих телефонов с одной машины — лимит выше, чтобы салон за общим Wi-Fi не страдал).
 const byPhone = makeLimiter({ max: config.loginMaxAttempts, blockMs: config.loginBlockMin * 60_000 });
 const byIp = makeLimiter({ max: config.loginMaxAttempts * 10, blockMs: config.loginBlockMin * 60_000 });
-const clientIp = (req) => String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim();
+// Регистрация открыта всем: считаем каждую, а не только неудачные.
+const byIpReg = makeLimiter({ max: config.registerMaxPerHour, windowMs: 3600_000, blockMs: 3600_000 });
 
-function tooMany(res, seconds) {
+function tooMany(res, seconds, what = 'попыток входа') {
   res.set('Retry-After', String(seconds));
   const min = Math.max(1, Math.ceil(seconds / 60));
-  return res.status(429).json(fail(`слишком много попыток входа — подождите ${min} мин`));
+  return res.status(429).json(fail(`слишком много ${what} — подождите ${min} мин`));
 }
 
 function check(schema, body) {
@@ -41,6 +42,10 @@ authRouter.post('/register', wrap(async (req, res) => {
   check('register', req.body);
   const phone = normPhone(req.body.phone);
   if (phone.length < 8) throw httpError(400, 'phone: похоже, это не номер телефона');
+  const ip = clientIp(req);
+  const wait = byIpReg.retryAfter(ip);
+  if (wait) return tooMany(res, wait, 'регистраций с одного адреса');
+  byIpReg.fail(ip);
   if (await repo.findUserByPhone(phone)) throw httpError(409, 'пользователь с таким телефоном уже есть');
 
   const passwordHash = hashPassword(req.body.password);

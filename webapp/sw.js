@@ -12,6 +12,7 @@ const SHELL = [
   'styles.css',
   'manifest.webmanifest',
   'js/version.js',
+  'js/sw-register.js',
   'js/app.js',
   'js/api.js',
   'js/store.js',

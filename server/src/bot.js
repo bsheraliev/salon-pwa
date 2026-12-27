@@ -31,6 +31,8 @@ export const TEXTS = {
     confirmTitle: 'Проверьте запись:', confirm: 'Подтвердить', cancelFlow: 'Отмена',
     lblStaff: 'Мастер', lblWhen: 'Когда', lblClient: 'Клиент', at: 'в', masterWord: 'мастер',
     taken: 'Это время только что заняли. Выберите другое.',
+    tooMany: 'У вас уже много будущих записей. Отмените лишние или позвоните нам.',
+    phoneUnverified: 'Номер введён вручную и не подтверждён: такой уже есть в другой карточке. Проверьте, тот ли это человек.',
     booked: 'Вы записаны!', cancelled: 'Запись отменена.', notYours: 'Эта запись не ваша.',
     consent: 'Напоминания о записи придут сюда. Салон может присылать и новости; отписаться от них — /stop. Как хранятся данные — /policy.',
     stopped: 'Новости салона вам больше не приходят. Напоминания о ваших записях остаются. Вернуть новости — /resume.',
@@ -65,6 +67,8 @@ export const TEXTS = {
     confirmTitle: 'Қайдро санҷед:', confirm: 'Тасдиқ', cancelFlow: 'Бекор',
     lblStaff: 'Усто', lblWhen: 'Кай', lblClient: 'Мизоҷ', at: 'соати', masterWord: 'усто',
     taken: 'Ин вақтро ҳозир банд карданд. Дигареро интихоб кунед.',
+    tooMany: 'Шумо аллакай қайдҳои зиёд доред. Қайдҳои нолозимро бекор кунед ё ба мо занг занед.',
+    phoneUnverified: 'Рақам дастӣ навишта шудааст ва тасдиқ нашудааст: чунин рақам дар корти дигар ҳаст. Санҷед, ки ҳамон шахс аст ё не.',
     booked: 'Шумо қайд шудед!', cancelled: 'Қайд бекор шуд.', notYours: 'Ин қайд аз они шумо нест.',
     consent: 'Хотиррасониҳо дар бораи қайд ба ин ҷо меоянд. Салон метавонад хабарҳо ҳам фиристад; даст кашидан — /stop. Чӣ тавр маълумот нигоҳ дошта мешавад — /policy.',
     stopped: 'Хабарҳои салон дигар ба шумо намеоянд. Хотиррасониҳо дар бораи қайдҳои шумо мемонанд. Баргардонидани хабарҳо — /resume.',
@@ -185,6 +189,8 @@ async function onMessage(msg, now) {
     const phone = normPhone(msg.contact?.phone_number || text);
     if (phone.length < 8) return tg.sendMessage(chatId, L.badPhone);
     s.data.phone = phone;
+    // Подтверждён только свой контакт: чужой можно переслать, а номер текстом — набрать любой.
+    s.data.phoneVerified = !!msg.contact && String(msg.contact.user_id || '') === userId;
     await repo.setBotSession(chatId, { ...s, state: 'confirm' });
     await tg.sendMessage(chatId, '✓', { reply_markup: { remove_keyboard: true } });
     return showConfirm(chatId, salon, s);
@@ -316,10 +322,13 @@ async function onCallback(q, now) {
     if (!service || !staff) return show(L.stale, menuKeyboard(L));
     let client = await repo.findClientByTg(salon.id, userId);
     if (!client) {
-      client = await repo.findOrCreateClient(salon.id, { name: s.data.name, phone: s.data.phone });
-      await repo.linkClientTg(client.id, userId, chatId);
+      client = await repo.claimClient(salon.id, {
+        name: s.data.name, phone: s.data.phone, tgUserId: userId, tgChatId: chatId,
+        verified: s.data.phoneVerified === true, note: L.phoneUnverified,
+      });
       if (s.data.consent) await repo.setClientConsent(client.id, 'bot');
     }
+    if (await repo.tooManyUpcoming(salon.id, client.id)) { await save('menu', {}); return show(L.tooMany, inline([[btn(L.my, 'my')]])); }
     try {
       const a = await repo.createAppointment(salon.id, {
         staffId: staff.id, serviceId: service.id, startsAt: s.data.startsAt,

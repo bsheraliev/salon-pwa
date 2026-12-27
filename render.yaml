@@ -22,8 +22,6 @@ services:
         sync: false
       - key: ADMIN_TOKEN          # секрет владельца сервиса для /api/admin (салоны, тарифы). Render придумает
         generateValue: true       # сам; посмотреть — в панели сервиса, вкладка Environment
-      - key: CORS_ORIGIN          # origin приложения, если оно живёт отдельно; '*' — пока всё на одном адресе
-        value: "*"
       - key: SESSION_DAYS
         value: "30"
       # PORT и RENDER_EXTERNAL_URL (публичный адрес для webhook) Render задаёт сам.

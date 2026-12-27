@@ -20,23 +20,43 @@ import { adminRouter } from './routes/admin.js';
 import { clientRouter } from './routes/client.js';
 import { filesRouter } from './routes/files.js';
 import { billingRouter, webhooksRouter } from './routes/billing.js';
+import { requireAuth } from './auth.js';
 import * as tg from './telegram.js';
 import { tickReminders, tickRecalls } from './reminders.js';
 import { tickMailings } from './mailings.js';
 
+/** Что странице разрешено загружать. Скрипты — свои и SDK Telegram; встраивать — только Telegram. */
+const csp = ({ script = '', style = '', font = '' } = {}) => [
+  "default-src 'self'", `script-src 'self' https://telegram.org${script}`, `style-src 'self' 'unsafe-inline'${style}`,
+  "img-src 'self' data: blob:", `font-src 'self'${font}`, "connect-src 'self'", "object-src 'none'",
+  "base-uri 'self'", "form-action 'self'", "frame-ancestors 'self' https://web.telegram.org",
+].join('; ');
+const CSP = csp();
+// Проводник собран одним файлом: скрипт внутри страницы и шрифты Google. Данных салона на ней нет.
+const CSP_GUIDE = csp({ script: " 'unsafe-inline'", style: ' https://fonts.googleapis.com', font: ' https://fonts.gstatic.com' });
+
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
+  app.use((req, res, next) => {
+    res.set('Content-Security-Policy', req.path === '/guide.html' ? CSP_GUIDE : CSP);
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    if (config.onRender) res.set('Strict-Transport-Security', 'max-age=31536000');
+    next();
+  });
   // Сырое тело нужно вебхуку оплаты: подпись провайдера считается по байтам, а не по разобранному JSON.
   // Загрузка снимка — единственный большой запрос: свой предел, до общего разбора JSON.
-  app.post('/api/clients/:id/files', express.json({ limit: '5mb' }));
+  app.post('/api/clients/:id/files', requireAuth, express.json({ limit: '5mb' }));   // вход — до чтения 5 МБ
   app.use(express.json({ limit: '1mb', verify: (req, _res, buf) => { /** @type {any} */ (req).rawBody = buf.toString('utf8'); } }));
 
   // CORS вручную: одна политика, без лишней зависимости. Нужен, если PWA живёт на другом домене.
   app.use('/api', (req, res, next) => {
-    res.set('Access-Control-Allow-Origin', config.corsOrigin);
-    res.set('Access-Control-Allow-Headers', 'content-type, authorization');
-    res.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
+    if (config.corsOrigin) {
+      res.set('Access-Control-Allow-Origin', config.corsOrigin);
+      res.set('Access-Control-Allow-Headers', 'content-type, authorization');
+      res.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
+    }
     res.set('Cache-Control', 'no-store');
     if (req.method === 'OPTIONS') return res.sendStatus(204);
     next();

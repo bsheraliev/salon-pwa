@@ -78,8 +78,10 @@ salonRouter.post('/users', requireRole('owner'), wrap(async (req, res) => {
 }));
 
 salonRouter.patch('/users/:id', requireRole('owner'), wrap(async (req, res) => {
-  const { active, role, name } = req.body || {};
+  check('userPatch', req.body);
+  const { active, role, name } = req.body;
   if (req.params.id === req.user.id && active === false) throw httpError(400, 'нельзя отключить самого себя');
+  if (req.params.id === req.user.id && role && role !== req.user.role) throw httpError(400, 'нельзя сменить роль самому себе');
   const u = await repo.updateUser(req.user.salonId, req.params.id, { active, role, name });
   if (!u) throw httpError(404, 'пользователь не найден');
   res.json(ok(u));

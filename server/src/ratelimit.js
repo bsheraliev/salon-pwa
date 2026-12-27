@@ -3,6 +3,18 @@
    Счётчики в памяти процесса: для одного инстанса на Render этого достаточно; при нескольких
    инстансах переносить в таблицу. Считаются только неудачи; успешный вход сбрасывает счётчик. */
 
+import { config } from './config.js';
+
+/**
+ * Адрес посетителя. На Render настоящий адрес кладёт Cloudflare в CF-Connecting-IP; X-Forwarded-For
+ * начинается с того, что прислал сам клиент, — по нему предел обходится. Вне Render заголовкам не верим.
+ * IPv6 — по первым четырём группам: внутри своей сети адрес можно менять сколько угодно.
+ */
+export function clientIp(req, onRender = config.onRender) {
+  const ip = String((onRender && req.headers['cf-connecting-ip']) || req.ip || '').trim();
+  return ip.includes('.') || !ip.includes(':') ? ip : ip.split(':').slice(0, 4).join(':');
+}
+
 /**
  * @param {{max?:number, windowMs?:number, blockMs?:number}} [opts]
  *   max — сколько неудач подряд допустимо в окне; после этого ключ блокируется на blockMs.

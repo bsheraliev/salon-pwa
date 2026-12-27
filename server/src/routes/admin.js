@@ -2,19 +2,27 @@
 /* Раздел владельца сервиса (не салона): список салонов и смена тарифа. Доступ — по ADMIN_TOKEN
    из окружения Render; без токена раздел выключен. Интерфейса нет — curl или браузер. */
 
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import { ok, fail, PLANS } from '../../../contracts/index.js';
 import { config } from '../config.js';
 import * as repo from '../repo.js';
 import { httpError } from '../auth.js';
+import { makeLimiter, clientIp } from '../ratelimit.js';
 
 export const adminRouter = Router();
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
+const misses = makeLimiter({ max: 10 });
+const same = (a, b) => crypto.timingSafeEqual(crypto.createHash('sha256').update(a).digest(), crypto.createHash('sha256').update(b).digest());
+
 adminRouter.use((req, res, next) => {
   if (!config.adminToken) return res.status(404).json(fail('раздел выключен'));
-  const given = /^Bearer (.+)$/.exec(req.headers.authorization || '')?.[1] || req.query.token;
-  if (given !== config.adminToken) return res.status(403).json(fail('нет доступа'));
+  const ip = clientIp(req);
+  if (misses.retryAfter(ip)) return res.status(429).json(fail('слишком много попыток'));
+  // Только заголовок: токен в адресе остаётся в журналах хостинга и в истории браузера.
+  const given = /^Bearer (.+)$/.exec(req.headers.authorization || '')?.[1] || '';
+  if (!same(given, config.adminToken)) { misses.fail(ip); return res.status(403).json(fail('нет доступа')); }
   next();
 });
 
