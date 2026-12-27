@@ -35,7 +35,6 @@
 - **Приложение для владельца, администратора и мастеров (вход и регистрация):** https://salon-api-5pjf.onrender.com
 - **Бот для записи:** https://t.me/AppointmentApp_bot
 - **Ссылка записи конкретного заведения:** `https://t.me/AppointmentApp_bot?start=<имя в ссылке>` — готовая ссылка и QR в Настройках → «Запись через Telegram».
-- **Запись для пациентов Ahmaddent:** https://t.me/AppointmentApp_bot?start=ahmaddent (заработает после регистрации клиники с этим именем в ссылке)
 - **Журнал внутри Telegram:** команда `/staff` в боте https://t.me/AppointmentApp_bot
 - **Инструкция «Как пользоваться»:** https://salon-api-5pjf.onrender.com/guide.html
   - для владельца, по шагам: https://salon-api-5pjf.onrender.com/guide.html#salon
