@@ -1,0 +1,25 @@
+name: Проверка доступности
+
+# Дважды в день открывает прод и просит его проверить базу. Не ответил — запуск красный, GitHub пришлёт письмо.
+# Заодно будит бесплатный сервер: спящий не рассылает напоминания, а при старте он досылает их сам.
+# Время с запасом: GitHub обычно опаздывает на 3–6 часов, поэтому на деле выходит около 11 и 18 часов Душанбе.
+# Чаще не ставить: каждый запуск — около 15 минут из общих 750 часов Render (docs/RUNBOOK.md, раздел 7).
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+    - cron: '17 8 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/uptime.yml', 'scripts/uptime.sh']
+
+permissions:
+  contents: read
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/uptime.sh https://salon-api-5pjf.onrender.com
