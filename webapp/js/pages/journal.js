@@ -113,8 +113,9 @@ export function pageJournal() {
 
   function emptyState() {
     grid.innerHTML = `<div class="card"><p>${esc(t('journal.noStaff'))}</p>
-      <div class="row"><button class="ghost" onclick="go('staff')">${esc(t('nav.staff'))}</button>
-      <button class="ghost" onclick="go('services')">${esc(t('nav.services'))}</button></div></div>`;
+      <div class="row"><button class="ghost" data-go="staff">${esc(t('nav.staff'))}</button>
+      <button class="ghost" data-go="services">${esc(t('nav.services'))}</button></div></div>`;
+    grid.querySelectorAll('[data-go]').forEach((b) => { /** @type {HTMLElement} */ (b).onclick = () => window.go(/** @type {HTMLElement} */ (b).dataset.go); });
   }
 
   /** Клики по колонкам: запись — карточка, пустое место — новая запись на это время. */

@@ -106,10 +106,12 @@ clientRouter.post('/:slug/appointments', wrap(async (req, res) => {
     if (name.length < 2) throw httpError(400, 'name: укажите имя');
     if (phone.length < 8) throw httpError(400, 'phone: укажите номер телефона');
     if (req.body.consent !== true) throw httpError(400, 'consent: нужно согласие на обработку данных');
-    client = await repo.findOrCreateClient(salon.id, { name, phone });
-    await repo.linkClientTg(client.id, userId, userId);   // в личном чате id чата равен id пользователя
+    // Здесь номер набран руками, Telegram его не подтверждал: чужую карточку по нему не открываем.
+    client = await repo.claimClient(salon.id, { name, phone, tgUserId: userId, tgChatId: userId,   // в личном чате id чата равен id пользователя
+      note: texts(salon).phoneUnverified });
     await repo.setClientConsent(client.id, 'miniapp');
   }
+  if (await repo.tooManyUpcoming(salon.id, client.id)) throw httpError(429, texts(salon).tooMany);
   const a = await repo.createAppointment(salon.id, {
     staffId: staff.id, serviceId: service.id, startsAt, endsAt: addMin(startsAt, service.durationMin),
     price: service.price, clientId: client.id, source: 'miniapp',

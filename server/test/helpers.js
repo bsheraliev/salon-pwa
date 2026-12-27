@@ -20,6 +20,7 @@ export async function boot(name) {
   // Переменные окружения выставляем ДО импорта: config читается на импорте.
   // По умолчанию тесты идут на своей SQLite. Если задан TEST_DATABASE_URL (так делает CI) — на
   // настоящем PostgreSQL: перед каждым файлом тестов схема сносится и создаётся заново.
+  process.env.REGISTER_MAX_PER_HOUR ||= '1000';   // тесты заводят много салонов с одного адреса
   const pgUrl = process.env.TEST_DATABASE_URL || '';
   process.env.SQLITE_PATH = dbFile;
   if (pgUrl) process.env.DATABASE_URL = pgUrl; else delete process.env.DATABASE_URL;

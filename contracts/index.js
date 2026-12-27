@@ -66,6 +66,11 @@ export const SCHEMAS = {
     role:     { type: 'string', required: true, oneOf: ROLES },
     staffId:  { type: 'string', required: false, max: 64 },
   },
+  userPatch: {
+    name:   { type: 'string',  required: false, min: 1, max: 120 },
+    role:   { type: 'string',  required: false, oneOf: ROLES },
+    active: { type: 'boolean', required: false },
+  },
   staff: {
     name:   { type: 'string',  required: true,  max: 120 },
     phone:  { type: 'string',  required: false, max: 32 },

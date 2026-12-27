@@ -33,11 +33,6 @@
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
 <script type="module" src="js/app.js"></script>
-<script>
-  // Регистрация SW — вне модуля, чтобы работало и при открытии по file:// без ошибок в консоли.
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
-  }
-</script>
+<script src="js/sw-register.js"></script>
 </body>
 </html>

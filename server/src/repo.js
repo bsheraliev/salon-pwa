@@ -3,6 +3,7 @@
    SQL общий для SQLite и PostgreSQL (см. schema.js). Наружу — объекты в camelCase. */
 
 import * as db from './db.js';
+import { config } from './config.js';
 import { makeId } from '../../contracts/index.js';
 import { slugify } from './slug.js';
 
@@ -402,10 +403,25 @@ export async function setBotSession(chatId, { salonId, tgUserId = '', state = 'm
 /** По телефону находим существующего клиента; без телефона — заводим нового. */
 export async function findOrCreateClient(salonId, { name, phone = '' }, t = db) {
   if (phone) {
-    const r = await t.get('SELECT * FROM clients WHERE salon_id = ? AND phone = ?', [salonId, phone]);
+    const r = await t.get('SELECT * FROM clients WHERE salon_id = ? AND phone = ? ORDER BY created_at', [salonId, phone]);
     if (r) return toClient(r);
   }
   return createClient(salonId, { name, phone }, t);
+}
+
+/**
+ * Клиент, который записывается сам (бот или приложение клиента) и ещё не привязан к этому Telegram.
+ * Карточка открывает имя и записи человека, поэтому уже существующую отдаём, только если номер
+ * подтвердил Telegram (клиент отправил СВОЙ контакт кнопкой: verified). Номер, набранный руками,
+ * может быть чужим — тогда заводим отдельную карточку с пометкой `note`, решает салон.
+ */
+export async function claimClient(salonId, { name, phone, tgUserId, tgChatId, verified = false, note = '' }) {
+  const known = await db.get('SELECT * FROM clients WHERE salon_id = ? AND phone = ? ORDER BY created_at', [salonId, phone]);
+  if (known && verified) {
+    await linkClientTg(known.id, tgUserId, tgChatId);
+    return getClient(salonId, known.id);
+  }
+  return createClient(salonId, { name, phone, note: known ? note : '', tgUserId, tgChatId });
 }
 
 export async function updateClient(salonId, id, patch) {
@@ -625,6 +641,10 @@ export async function listUpcomingForClient(salonId, clientId, fromIso, limit = 
   return (await db.all(APPT_SELECT + ` WHERE a.salon_id = ? AND a.client_id = ? AND a.status = 'booked'
     AND a.starts_at >= ? ORDER BY a.starts_at LIMIT ?`, [salonId, clientId, fromIso, limit])).map(toAppt);
 }
+
+/** Клиент записывается сам и уже держит предел будущих записей — чтобы один человек не занял весь журнал. */
+export const tooManyUpcoming = async (salonId, clientId) =>
+  (await listUpcomingForClient(salonId, clientId, now(), config.maxUpcoming)).length >= config.maxUpcoming;
 
 /**
  * Записи, которым пора напомнить: живые, у клиента есть чат в Telegram, у салона напоминания

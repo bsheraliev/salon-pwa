@@ -10,7 +10,10 @@ const botToken = process.env.BOT_TOKEN || '';
 
 export const config = {
   port: Number(process.env.PORT) || 8210,
-  corsOrigin: process.env.CORS_ORIGIN || '*',
+  // Приложение живёт на том же адресе, что и API, поэтому другим сайтам доступ не объявляем. Адрес нужен,
+  // только если PWA переедет на свой домен. '*' из старых настроек считаем пустым значением.
+  corsOrigin: process.env.CORS_ORIGIN === '*' ? '' : (process.env.CORS_ORIGIN || ''),
+  onRender: !!process.env.RENDER,      // Render задаёт сам; от этого зависят HSTS и адрес посетителя
 
   // Пусто → SQLite-файл в папке server/ (не зависит от того, откуда запущен процесс).
   // Задано → PostgreSQL.
@@ -22,6 +25,11 @@ export const config = {
   // Защита входа от перебора: столько неудач подряд по одному телефону — и блокировка на 15 минут.
   loginMaxAttempts: Number(process.env.LOGIN_MAX_ATTEMPTS) || 5,
   loginBlockMin: Number(process.env.LOGIN_BLOCK_MIN) || 15,
+
+  // Новых салонов с одного адреса в час: регистрация открыта всем.
+  registerMaxPerHour: Number(process.env.REGISTER_MAX_PER_HOUR) || 10,
+  // Сколько будущих записей клиент может сделать себе сам (бот и приложение клиента).
+  maxUpcoming: Number(process.env.MAX_UPCOMING) || 10,
 
   // Как часто проверять напоминания и рассылки, минут. Реже — база дольше спит (лимит Neon).
   tickMinutes: Math.max(1, Number(process.env.TICK_MINUTES) || 15),
