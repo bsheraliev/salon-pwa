@@ -59,10 +59,10 @@ export const SCHEMAS = {
     newPassword: { type: 'string', required: true, min: 6, max: 128 },
   },
   salonPatch: {
-    name:        { type: 'string', required: false, max: 120 },
+    name:        { type: 'string', required: false, min: 1, max: 120 },
     phone:       { type: 'string', required: false, max: 32 },
     address:     { type: 'string', required: false, max: 200 },
-    tz:          { type: 'string', required: false, max: 64 },
+    tz:          { type: 'string', required: false, min: 1, max: 64 },
     lang:        { type: 'string', required: false, oneOf: LANGS },
     kind:        { type: 'string', required: false, oneOf: KINDS },
     slotStepMin: { type: 'number', required: false, oneOf: SLOT_STEPS },
@@ -180,10 +180,11 @@ export function validate(name, obj) {
   const errors = [];
   for (const [field, rule] of Object.entries(schema)) {
     const v = obj[field];
-    if (v === undefined || v === null || v === '') {
+    if (v === undefined || (rule.required && (v === null || v === ''))) {
       if (rule.required) errors.push(`${field}: обязательное поле`);
       continue;
     }
+    // Дальше поле прислано: null — не «пропущено», а ошибка типа (иначе правка пишет его в базу).
     const actual = Array.isArray(v) ? 'array' : typeof v;   // object — обычный объект, не массив
     if (actual !== rule.type || (rule.type === 'number' && !Number.isFinite(v))) {
       errors.push(`${field}: ожидался ${rule.type}`);
@@ -191,9 +192,10 @@ export function validate(name, obj) {
     }
     if (rule.type === 'string') {
       if (rule.max && v.length > rule.max) errors.push(`${field}: длиннее ${rule.max} символов`);
-      if (rule.min && v.length < rule.min) errors.push(`${field}: короче ${rule.min} символов`);
+      if (rule.min && v.length < rule.min) errors.push(v ? `${field}: короче ${rule.min} символов` : `${field}: не может быть пустым`);
     }
     if (rule.type === 'number') {
+      if (!Number.isInteger(v)) errors.push(`${field}: нужно целое число`);     // в базе все числа — INTEGER
       if (rule.max !== undefined && v > rule.max) errors.push(`${field}: больше ${rule.max}`);
       if (rule.min !== undefined && v < rule.min) errors.push(`${field}: меньше ${rule.min}`);
     }

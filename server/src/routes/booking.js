@@ -18,7 +18,7 @@ function check(schema, body) {
 
 const parseIso = (s) => {
   const t = Date.parse(String(s || ''));
-  if (!Number.isFinite(t)) throw httpError(400, 'startsAt: нужна дата-время ISO 8601');
+  if (!Number.isFinite(t) || Math.abs(new Date(t).getUTCFullYear() - 2050) > 50) throw httpError(400, 'startsAt: нужна дата-время ISO 8601');
   return new Date(t).toISOString();
 };
 

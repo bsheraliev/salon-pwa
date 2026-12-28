@@ -16,10 +16,11 @@ export function tzOffsetMin(tz, date) {
   return Math.round((asUtc - date.getTime()) / 60000);
 }
 
-/** Проверка строки даты «ГГГГ-ММ-ДД». */
+/** Проверка строки даты «ГГГГ-ММ-ДД». Годы после 2100 не принимаем: неделя от 9999-12-31 роняла журнал. */
 export function isValidDay(s) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(s || ''))) return false;
   const [y, m, d] = s.split('-').map(Number);
+  if (y > 2100) return false;
   const dt = new Date(Date.UTC(y, m - 1, d));
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
