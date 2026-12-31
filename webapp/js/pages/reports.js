@@ -40,14 +40,16 @@ export function pageReports() {
     const d = r.data, T = d.totals;
     const tile = (label, value, sub = '') => `<div class="tile"><span class="muted">${esc(label)}</span><b>${value}</b>${sub ? `<small class="muted">${esc(sub)}</small>` : ''}</div>`;
     out.innerHTML = `
-      <div class="tiles">
+      <div class="card rep-hero">
+        <span>${esc(t('rep.revenue'))}</span><b>${esc(fmtMoney(T.revenue))}</b><small class="muted">${esc(t('rep.doneN', { n: T.done }))}</small>
+      </div>
+      <div class="tiles rep-tiles">
         ${tile(t('rep.load'), pct(T.load), `${hours(T.busyMin)} / ${hours(T.availableMin)}`)}
-        ${tile(t('rep.revenue'), esc(fmtMoney(T.revenue)), t('rep.doneN', { n: T.done }))}
         ${tile(t('rep.noShow'), pct(T.noShowRate), t('rep.noShowN', { n: T.noShow }))}
         ${tile(t('rep.return'), pct(T.returnRate), t('rep.clientsN', { all: T.clients, back: T.returning, fresh: T.newClients }))}
         ${tile(t('rep.appointments'), String(T.appointments), t('rep.sources', { app: T.bySource.app, bot: T.bySource.bot }))}
       </div>
-      <div class="card">
+      <div class="card rep-table">
         <table class="table">
           <thead><tr><th>${esc(t('appt.staff'))}</th><th>${esc(t('rep.load'))}</th><th>${esc(t('rep.done'))}</th><th>${esc(t('rep.noShow'))}</th><th>${esc(t('rep.cancelled'))}</th><th>${esc(t('rep.revenue'))}</th></tr></thead>
           <tbody>${d.staff.map((s) => `<tr${s.active ? '' : ' class="muted"'}>
