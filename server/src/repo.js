@@ -774,6 +774,43 @@ export async function bonusPreview(salonId, clientId, every, t = db) {
   return { done, left, next: left === 0 && !pending };
 }
 
+/** Записи одного клиента по очереди: иначе две сразу к разным мастерам обе стали бы бонусными. */
+const lockClient = async (t, clientId) => {
+  if (t.kind === 'postgres') await t.run('SELECT id FROM clients WHERE id = ? FOR UPDATE', [clientId]);
+};
+
+/**
+ * Бонус после смены статуса (в той же транзакции). «Бонусный или нет» решается при записи, но
+ * клиент часто записан вперёд — раньше, чем состоялся предыдущий визит. Поэтому:
+ *  1) вернули отменённый бонусный визит, а бонус уже потрачен другим — визит снова платный;
+ *  2) бонус заработан, а бесплатного визита в записи нет — им становится ближайшая запись.
+ */
+async function settleBonus(t, salonId, cur, status) {
+  const every = Number((await t.get('SELECT bonus_every FROM salons WHERE id = ?', [salonId]))?.bonus_every || 0);
+  if (!(every >= 2)) return;
+  const setPaid = (id, serviceId) => t.run(`UPDATE appointments SET is_bonus = 0,
+    price = (SELECT price FROM services WHERE id = ?) WHERE id = ?`, [serviceId, id]);
+  const alive = (s) => s === 'booked' || s === 'done';
+  if (cur.isBonus && alive(status) && !alive(cur.status)) {
+    // Счёт — от первого бонусного визита: что было до включения программы, сюда не входит.
+    const rows = await t.all(`SELECT id, service_id, status, is_bonus FROM appointments
+      WHERE salon_id = ? AND client_id = ? AND id <> ? AND status IN ('booked', 'done') AND starts_at >=
+        (SELECT MIN(starts_at) FROM appointments WHERE salon_id = ? AND client_id = ? AND is_bonus = 1)
+      ORDER BY starts_at`, [salonId, cur.clientId, cur.id, salonId, cur.clientId]);
+    const bonus = rows.filter((r) => Number(r.is_bonus));
+    const allowed = 1 + Math.floor(rows.filter((r) => r.status === 'done').length / every);
+    if (bonus.length + 1 > allowed) {
+      const spare = bonus.find((r) => r.status === 'booked');   // замена ещё впереди — платной станет она
+      await setPaid(spare ? spare.id : cur.id, spare ? spare.service_id : cur.serviceId);
+    }
+  }
+  if ((await bonusPreview(salonId, cur.clientId, every, t)).next) {
+    const nearest = await t.get(`SELECT id FROM appointments WHERE salon_id = ? AND client_id = ? AND status = 'booked'
+      ORDER BY starts_at LIMIT 1`, [salonId, cur.clientId]);
+    if (nearest) await t.run('UPDATE appointments SET is_bonus = 1, price = 0 WHERE id = ?', [nearest.id]);
+  }
+}
+
 export async function createAppointment(salonId, a) {
   const id = await db.tx(async (t) => {
     if (t.kind === 'postgres') await t.run('SELECT id FROM staff WHERE id = ? FOR UPDATE', [a.staffId]);
@@ -787,6 +824,7 @@ export async function createAppointment(salonId, a) {
       : await findOrCreateClient(salonId, { name: a.clientName, phone: a.clientPhone || '' }, t);
     // Бонусный визит: каждый N-й состоявшийся — бесплатно. Решается здесь, в той же транзакции.
     const every = Number((await t.get('SELECT bonus_every FROM salons WHERE id = ?', [salonId]))?.bonus_every || 0);
+    if (every >= 2) await lockClient(t, client.id);
     const bonus = await bonusPreview(salonId, client.id, every, t);
     const isBonus = !!bonus?.next;
     const apptId = makeId('ap');
@@ -822,6 +860,10 @@ export async function updateAppointment(salonId, id, patch) {
       [n.staffId, n.serviceId, n.startsAt, n.endsAt, n.status, n.price, n.note, n.roomId || '', now(), id]);
     // Время изменилось — о новом нужно напомнить заново.
     if (n.startsAt !== cur.startsAt) await t.run('UPDATE appointments SET reminded24 = 0, reminded2 = 0 WHERE id = ?', [id]);
+    if (n.status !== cur.status) {
+      await lockClient(t, cur.clientId);
+      await settleBonus(t, salonId, { ...cur, serviceId: n.serviceId }, n.status);
+    }
   }).catch(rethrowUnique);
   return getAppointment(salonId, id);
 }
