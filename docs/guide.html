@@ -373,10 +373,11 @@ salon:[
     <div class="muted">Через столько месяцев после визита бот сам напишет клиенту «пора на повторный визит» — если тот ещё не записался. 0 — не звать.</div>
     <div class="btn-a">Сохранить</div></div>`)},
 
- {eye:'Шаг 9',t:'Отчёты',d:'«Отчёты» за неделю, месяц или прошлый месяц. Загрузка мастеров, выручка по состоявшимся визитам, неявки и возвратность клиентов. Видно и то, сколько записей пришло через бота и через приложение в Telegram.',
+ {eye:'Шаг 9',t:'Отчёты',d:'«Отчёты» за неделю, месяц или прошлый месяц. Крупно — выручка по состоявшимся визитам, ниже загрузка мастеров, неявки и возвратность клиентов. Видно и то, сколько записей пришло через бота и через приложение в Telegram.',
   note:['📊','Загрузка — занятые часы к рабочим часам по графику. Выручка считается по цене услуги на момент записи.'],
   scr:appTop('Отчёты')+body(`<div class="tabs-a"><span>Неделя</span><span class="on hl mid">Месяц</span><span>Прошлый месяц</span></div>
-    <div class="kpi"><div><small>Загрузка</small><b>72%</b><div class="bar"><i style="width:72%"></i></div></div><div><small>Выручка</small><b>14 350</b> <small style="display:inline">сом.</small></div>
+    <div class="card"><small>Выручка</small><div style="font-size:26px;line-height:30px;font-weight:800">14 350 сом.</div></div>
+    <div class="kpi"><div><small>Загрузка</small><b>72%</b><div class="bar"><i style="width:72%"></i></div></div><div><small>Записей</small><b>105</b></div>
     <div><small>Неявки</small><b>4%</b></div><div><small>Возвратность</small><b>61%</b></div></div>
     ${li('<span class="sw" style="background:#f472b6;display:inline-block;margin-right:4px"></span>Анна','загрузка 81% · визитов 58','<b>8 900</b>')}${li('<span class="sw" style="background:#60a5fa;display:inline-block;margin-right:4px"></span>Зарина','загрузка 63% · визитов 47','<b>5 450</b>')}
     <div class="muted">через приложение 71, через бота 34</div>`)},
